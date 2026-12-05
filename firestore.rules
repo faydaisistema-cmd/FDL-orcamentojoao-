@@ -38,6 +38,15 @@ service cloud.firestore {
       return s in ['pendente', 'parcial', 'pago'];
     }
 
+    // Campos mínimos de um orçamento (usado em create e update)
+    function orcamentoValido() {
+      return statusValido(dados().status)
+        && pagamentoValido(dados().pagamentoStatus)
+        && dados().itens is list
+        && dados().itens.size() <= 50
+        && numeroNaoNegativo(dados().totais.total);
+    }
+
     // ---------- Dados do usuário ----------
     match /users/{uid} {
 
@@ -83,15 +92,24 @@ service cloud.firestore {
         allow delete: if dono(uid);
       }
 
-      // Orçamentos: só rascunho pode ser apagado
+      // Orçamentos: só rascunho pode ser apagado, e quem saiu de rascunho
+      // não volta (senão daria para reabrir como rascunho só para apagar).
       match /orcamentos/{id} {
         allow read: if dono(uid);
-        allow create, update: if dono(uid)
-          && statusValido(dados().status)
-          && pagamentoValido(dados().pagamentoStatus)
-          && dados().itens is list
-          && dados().itens.size() <= 50
-          && numeroNaoNegativo(dados().totais.total);
+
+        allow create: if dono(uid) && orcamentoValido();
+
+        allow update: if dono(uid)
+          && orcamentoValido()
+          // não pode voltar a 'rascunho' depois de enviado/aprovado/etc.
+          && (resource.data.status == 'rascunho' || dados().status != 'rascunho')
+          // numeração e data de criação podem ser definidas uma vez (se ainda
+          // não existem), mas depois de definidas não mudam
+          && (resource.data.get('numero', null) == null
+              || dados().get('numero', null) == resource.data.get('numero', null))
+          && (resource.data.get('criadoEm', null) == null
+              || dados().get('criadoEm', null) == resource.data.get('criadoEm', null));
+
         allow delete: if dono(uid) && resource.data.status == 'rascunho';
       }
 
