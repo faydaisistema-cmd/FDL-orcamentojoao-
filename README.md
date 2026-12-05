@@ -6,6 +6,7 @@ App web (PWA) de orçamentos para serviços de estética automotiva. React + Vit
 1. `npm install`
 2. Copie `.env.example` para `.env` e preencha com os dados do app web em Firebase Console > Configurações do projeto.
 3. `npm run dev`
+4. `npm test` roda os testes dos cálculos (orçamento, arredondamento e tempo trabalhado).
 
 ## Firebase
 - Authentication: ative E-mail/senha, crie manualmente a conta do João e desative o cadastro público.
