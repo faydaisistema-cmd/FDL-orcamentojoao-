@@ -1,0 +1,8 @@
+{
+  "name": "Estética do João",
+  "short_name": "Estética",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F0F2F5",
+  "theme_color": "#0866FF"
+}
