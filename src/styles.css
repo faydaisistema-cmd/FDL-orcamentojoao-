@@ -1,0 +1,20 @@
+:root { --azul: #0866FF; --fundo: #F0F2F5; --texto: #050505; --suave: #65676B; --borda: #CED0D4; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font-family: Inter, system-ui, sans-serif; }
+.app { min-height: 100dvh; display: flex; flex-direction: column; }
+.tb { position: sticky; top: 0; z-index: 5; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 16px 0; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.12); display: flex; align-items: center; }
+.lg { margin: 0; font-size: 26px; font-weight: 800; color: var(--azul); letter-spacing: -.5px; }
+.c { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-bottom: 76px; max-width: 640px; width: 100%; margin: 0 auto; }
+.k { background: #fff; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.m { font-size: 13px; color: var(--suave); }
+.erro { margin: 0; color: #C0182F; font-size: 14px; }
+.b { min-height: 44px; border: 0; border-radius: 8px; background: var(--azul); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; padding: 0 14px; cursor: pointer; }
+.b:disabled { opacity: .6; }
+.g2 { background: #E4E6EB; color: var(--texto); }
+.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--suave); }
+.f input, .f select { min-height: 44px; border: 1px solid var(--borda); border-radius: 8px; padding: 0 12px; font-size: 16px; font-family: inherit; background: #fff; color: var(--texto); }
+.n { position: fixed; left: 0; right: 0; bottom: 0; display: flex; height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #fff; border-top: 1px solid var(--borda); }
+.n a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--suave); text-decoration: none; }
+.n a.on { color: var(--azul); box-shadow: inset 0 -3px var(--azul); }
+.login { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 16px; max-width: 420px; margin: 0 auto; }
+.login .k { border-radius: 8px; }
