@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../auth'
 import Tutorial, { tutorialJaVisto, marcarTutorialVisto } from '../components/Tutorial'
+import { mensagemLogin } from '../lib/erros'
 
 export default function Login() {
   const { login } = useAuth()
@@ -22,8 +23,8 @@ export default function Login() {
     setEnviando(true)
     try {
       await login(email, senha)
-    } catch {
-      setErro('E-mail ou senha incorretos.')
+    } catch (e) {
+      setErro(mensagemLogin(e))
     }
     setEnviando(false)
   }
