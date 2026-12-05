@@ -1,0 +1,104 @@
+rules_version = '2';
+
+// Tudo fica dentro de /users/{uid}/..., e só o próprio usuário logado acessa.
+// Qualquer caminho que não está listado aqui é negado por padrão.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funções auxiliares ----------
+    function logado() {
+      return request.auth != null;
+    }
+
+    function dono(uid) {
+      return logado() && request.auth.uid == uid;
+    }
+
+    function dados() {
+      return request.resource.data;
+    }
+
+    function textoValido(v, max) {
+      return v is string && v.size() > 0 && v.size() <= max;
+    }
+
+    function numeroNaoNegativo(v) {
+      return v is number && v >= 0;
+    }
+
+    function statusValido(s) {
+      return s in [
+        'rascunho', 'enviado', 'aprovado', 'agendado',
+        'em_andamento', 'concluido', 'recusado', 'cancelado'
+      ];
+    }
+
+    function pagamentoValido(s) {
+      return s in ['pendente', 'parcial', 'pago'];
+    }
+
+    // ---------- Dados do usuário ----------
+    match /users/{uid} {
+
+      // Configurações gerais: valor da hora, margem padrão, empresa,
+      // preferências de notificação e contador de numeração dos orçamentos
+      match /config/{docId} {
+        allow read, write: if dono(uid);
+      }
+
+      // Produtos: nunca apagar (só inativar), para preservar o histórico
+      match /produtos/{id} {
+        allow read: if dono(uid);
+        allow create, update: if dono(uid)
+          && textoValido(dados().nome, 120)
+          && numeroNaoNegativo(dados().custoUnitario);
+        allow delete: if false;
+
+        // Histórico de preços: só cria, nunca altera nem apaga
+        match /historicoPrecos/{hid} {
+          allow read: if dono(uid);
+          allow create: if dono(uid)
+            && numeroNaoNegativo(dados().custoUnitario);
+          allow update, delete: if false;
+        }
+      }
+
+      // Serviços do catálogo: nunca apagar (só inativar)
+      match /servicos/{id} {
+        allow read: if dono(uid);
+        allow create, update: if dono(uid)
+          && textoValido(dados().nome, 120)
+          && numeroNaoNegativo(dados().tempoMin)
+          && dados().insumos is list
+          && dados().insumos.size() <= 30;
+        allow delete: if false;
+      }
+
+      // Clientes
+      match /clientes/{id} {
+        allow read: if dono(uid);
+        allow create, update: if dono(uid)
+          && textoValido(dados().nome, 120);
+        allow delete: if dono(uid);
+      }
+
+      // Orçamentos: só rascunho pode ser apagado
+      match /orcamentos/{id} {
+        allow read: if dono(uid);
+        allow create, update: if dono(uid)
+          && statusValido(dados().status)
+          && pagamentoValido(dados().pagamentoStatus)
+          && dados().itens is list
+          && dados().itens.size() <= 50
+          && numeroNaoNegativo(dados().totais.total);
+        allow delete: if dono(uid) && resource.data.status == 'rascunho';
+      }
+
+      // Aparelhos registrados para receber notificações (tokens FCM)
+      match /dispositivos/{id} {
+        allow read, write: if dono(uid);
+      }
+    }
+  }
+}
