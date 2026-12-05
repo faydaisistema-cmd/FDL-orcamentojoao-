@@ -2,9 +2,12 @@ import { useState } from 'react'
 
 const CHAVE = 'tutorialVisto'
 
-// localStorage pode falhar (aba privada, dados bloqueados): nesse caso o tutorial
-// só aparece de novo na próxima visita, sem quebrar nada.
+// localStorage pode falhar (aba privada, dados bloqueados). Nesse caso lembramos só
+// durante esta visita (variável abaixo), para o tutorial não reaparecer em loop.
+let vistoNestaVisita = false
+
 export function tutorialJaVisto() {
+  if (vistoNestaVisita) return true
   try {
     return localStorage.getItem(CHAVE) === '1'
   } catch {
@@ -13,6 +16,7 @@ export function tutorialJaVisto() {
 }
 
 export function marcarTutorialVisto() {
+  vistoNestaVisita = true
   try {
     localStorage.setItem(CHAVE, '1')
   } catch {
@@ -120,14 +124,20 @@ const PASSOS = [
   },
 ]
 
-export default function Tutorial({ aoTerminar }) {
+// embutido = aparece dentro do app (menu Mais), sem o título grande e sem centralizar na tela
+export default function Tutorial({
+  aoTerminar,
+  rotuloFinal = 'Entendi, ir para o login',
+  rotuloPular = 'Pular e ir para o login',
+  embutido = false,
+}) {
   const [i, setI] = useState(0)
   const passo = PASSOS[i]
   const ultimo = i === PASSOS.length - 1
 
   return (
-    <div className="login">
-      <h1 className="lg">Estética do João</h1>
+    <div className={embutido ? 'tut-emb' : 'login'}>
+      {!embutido && <h1 className="lg">Estética do João</h1>}
       <section className="k tut" aria-labelledby="tut-titulo">
         <span className="m">Passo {i + 1} de {PASSOS.length}</span>
         <h2 id="tut-titulo" className="tut-t">{passo.titulo}</h2>
@@ -142,13 +152,13 @@ export default function Tutorial({ aoTerminar }) {
             <button type="button" className="b g2" onClick={() => setI(i - 1)}>Voltar</button>
           )}
           {ultimo ? (
-            <button type="button" className="b" onClick={aoTerminar}>Entendi, ir para o login</button>
+            <button type="button" className="b" onClick={aoTerminar}>{rotuloFinal}</button>
           ) : (
             <button type="button" className="b" onClick={() => setI(i + 1)}>Próximo</button>
           )}
         </div>
         {!ultimo && (
-          <button type="button" className="b g2" onClick={aoTerminar}>Pular e ir para o login</button>
+          <button type="button" className="b g2" onClick={aoTerminar}>{rotuloPular}</button>
         )}
       </section>
     </div>
