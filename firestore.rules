@@ -15,7 +15,7 @@ service cloud.firestore {
     // Mesmo que alguém crie uma conta nova no Firebase, não acessa nada.
     // Para liberar outra pessoa, inclua o UID dela na lista.
     function uidsPermitidos() {
-      return ['7xc09mQ9lqaQWHkOUEwzGlBKUtF3'];
+      return ['I2kjv9cOwaP5SHyhgX36r44nIif2'];
     }
 
     function dono(uid) {
