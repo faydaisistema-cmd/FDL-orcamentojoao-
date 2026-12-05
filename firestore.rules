@@ -11,8 +11,17 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Contas autorizadas a usar o app (UID de Authentication > Usuários).
+    // Mesmo que alguém crie uma conta nova no Firebase, não acessa nada.
+    // Para liberar outra pessoa, inclua o UID dela na lista.
+    function uidsPermitidos() {
+      return ['7xc09mQ9lqaQWHkOUEwzGlBKUtF3'];
+    }
+
     function dono(uid) {
-      return logado() && request.auth.uid == uid;
+      return logado()
+        && request.auth.uid in uidsPermitidos()
+        && request.auth.uid == uid;
     }
 
     function dados() {
