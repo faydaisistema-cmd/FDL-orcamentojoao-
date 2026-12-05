@@ -1,0 +1,27 @@
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { useAuth } from './auth'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Hoje from './pages/Hoje'
+import Orcar from './pages/Orcar'
+import Agenda from './pages/Agenda'
+import Painel from './pages/Painel'
+import Mais from './pages/Mais'
+
+export default function App() {
+  const { user } = useAuth()
+  if (user === undefined) return <p className="m" style={{ padding: 24 }}>Carregando…</p>
+  if (!user) return <Login />
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Hoje />} />
+        <Route path="/orcar" element={<Orcar />} />
+        <Route path="/agenda" element={<Agenda />} />
+        <Route path="/painel" element={<Painel />} />
+        <Route path="/mais" element={<Mais />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
