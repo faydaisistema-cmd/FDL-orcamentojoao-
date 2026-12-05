@@ -1,0 +1,38 @@
+import { useState } from 'react'
+import { useAuth } from '../auth'
+
+export default function Login() {
+  const { login } = useAuth()
+  const [email, setEmail] = useState('')
+  const [senha, setSenha] = useState('')
+  const [erro, setErro] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  async function entrar(e) {
+    e.preventDefault()
+    setErro('')
+    setEnviando(true)
+    try {
+      await login(email, senha)
+    } catch {
+      setErro('E-mail ou senha incorretos.')
+    }
+    setEnviando(false)
+  }
+
+  return (
+    <div className="login">
+      <h1 className="lg">Estética do João</h1>
+      <form className="k" onSubmit={entrar}>
+        <label className="f">E-mail
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
+        </label>
+        <label className="f">Senha
+          <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required autoComplete="current-password" />
+        </label>
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        <button className="b" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
+      </form>
+    </div>
+  )
+}
