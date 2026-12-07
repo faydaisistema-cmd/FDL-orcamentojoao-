@@ -16,5 +16,13 @@ App web (PWA) de orçamentos para serviços de estética automotiva. React + Vit
 ## Vercel
 Importe este repositório e cadastre as 6 variáveis `VITE_FIREBASE_*` em Settings > Environment Variables.
 
+## Dados (Firestore)
+Tudo fica em `users/{uid}/...` e só a conta listada em `uidsPermitidos` (firestore.rules) acessa.
+- `config/geral`: valor da hora, margem padrão e nome da empresa.
+- `produtos`: preço da embalagem, rendimento e custo por uso. Subcoleção `historicoPrecos` guarda cada mudança de preço.
+- `servicos`: tempo, margem própria (opcional) e a lista de produtos usados (`produtoId` + quantidade de usos).
+Produtos e serviços não são apagados, só desativados (`ativo: false`), para os orçamentos antigos continuarem corretos.
+O preço sugerido de um serviço é calculado na hora, com o preço atual dos produtos (`src/lib/catalogo.js`).
+
 ## Próximos passos
-Catálogo (produtos e serviços) > Novo orçamento + PDF > Hoje/Agenda com cronômetro > Painel > Configurações e notificações.
+Novo orçamento + PDF > Hoje/Agenda com cronômetro > Painel > Notificações.

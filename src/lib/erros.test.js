@@ -29,3 +29,21 @@ describe('mensagemLogin', () => {
     expect(mensagemLogin(undefined)).toBe('Não foi possível entrar.')
   })
 })
+
+import { mensagemDados } from './erros'
+
+describe('mensagemDados', () => {
+  it('permissão negada aponta as regras do Firestore', () => {
+    expect(mensagemDados({ code: 'permission-denied' })).toMatch(/firestore\.rules/)
+  })
+  it('sem conexão avisa que fica salvo no aparelho', () => {
+    expect(mensagemDados({ code: 'unavailable' })).toMatch(/aparelho/)
+  })
+  it('banco não criado', () => {
+    expect(mensagemDados({ code: 'failed-precondition' })).toMatch(/ainda não foi criado/)
+  })
+  it('código desconhecido aparece na mensagem; sem código não quebra', () => {
+    expect(mensagemDados({ code: 'x' })).toMatch(/código: x/)
+    expect(mensagemDados(undefined)).toBe('Não foi possível concluir. Tente de novo.')
+  })
+})

@@ -5,6 +5,11 @@ import { configurado, variaveisFaltando } from './firebase'
 import { AuthProvider } from './auth'
 import App from './App'
 import { ConfigFaltando, CapturaErros } from './components/Avisos'
+import '@fontsource/barlow/latin-400.css'
+import '@fontsource/barlow/latin-500.css'
+import '@fontsource/barlow/latin-600.css'
+import '@fontsource/barlow-condensed/latin-600.css'
+import '@fontsource/barlow-condensed/latin-700.css'
 import './styles.css'
 
 createRoot(document.getElementById('root')).render(

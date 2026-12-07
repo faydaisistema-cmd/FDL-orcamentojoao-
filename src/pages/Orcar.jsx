@@ -1,8 +1,11 @@
+import EmBreve from '../components/EmBreve'
+
 export default function Orcar() {
   return (
-    <div className="k">
-      <b>Novo orçamento</b>
-      <span className="m">Cliente, serviços, margem e PDF. Em construção.</span>
-    </div>
+    <EmBreve
+      titulo="Novo orçamento"
+      texto="Aqui você vai escolher o cliente e os serviços, e o app soma custo, margem e total e gera o PDF. Enquanto isso, deixe o catálogo pronto."
+      acao={{ para: '/mais/catalogo', rotulo: 'Abrir o catálogo' }}
+    />
   )
 }

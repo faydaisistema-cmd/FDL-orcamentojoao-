@@ -9,6 +9,8 @@ import Orcar from './pages/Orcar'
 import Agenda from './pages/Agenda'
 import Painel from './pages/Painel'
 import Mais from './pages/Mais'
+import Catalogo from './pages/Catalogo'
+import Configuracoes from './pages/Configuracoes'
 
 export default function App() {
   const { user } = useAuth()
@@ -39,6 +41,8 @@ export default function App() {
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/painel" element={<Painel />} />
         <Route path="/mais" element={<Mais />} />
+        <Route path="/mais/catalogo" element={<Catalogo />} />
+        <Route path="/mais/configuracoes" element={<Configuracoes />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

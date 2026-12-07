@@ -26,3 +26,19 @@ export function mensagemLogin(erro) {
       return `Não foi possível entrar${codigo ? ` (código: ${codigo})` : ''}.`
   }
 }
+
+// Erros ao ler ou gravar no Firestore
+export function mensagemDados(erro) {
+  switch (erro?.code) {
+    case 'permission-denied':
+      return 'Sem permissão para acessar os dados. Confira se você entrou com a conta do João e se as regras do Firestore (arquivo firestore.rules) foram publicadas no Firebase.'
+    case 'unavailable':
+      return 'Sem conexão com o servidor. O que você salvar fica no aparelho e envia quando a internet voltar.'
+    case 'failed-precondition':
+      return 'O banco de dados do Firestore ainda não foi criado neste projeto do Firebase.'
+    case 'unauthenticated':
+      return 'Sua sessão expirou. Saia e entre de novo.'
+    default:
+      return `Não foi possível concluir${erro?.code ? ` (código: ${erro.code})` : ''}. Tente de novo.`
+  }
+}

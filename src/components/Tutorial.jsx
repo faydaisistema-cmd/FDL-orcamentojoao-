@@ -108,17 +108,17 @@ const PASSOS = [
     conteudo: (
       <>
         <p>
-          O login e a estrutura do app já estão no ar. As telas estão sendo liberadas aos poucos,
-          nesta ordem:
+          Já dá para usar <b>Mais &gt; Configurações</b> (valor da hora e margem) e{' '}
+          <b>Mais &gt; Catálogo</b> (produtos e serviços, com o preço sugerido de cada um).
         </p>
+        <p>As outras telas estão sendo liberadas aos poucos, nesta ordem:</p>
         <ol>
-          <li>Catálogo (produtos e serviços)</li>
           <li>Novo orçamento, com PDF</li>
           <li>Hoje e Agenda, com cronômetro</li>
           <li>Painel com indicadores</li>
-          <li>Configurações e notificações</li>
+          <li>Notificações</li>
         </ol>
-        <p>Enquanto isso, vá separando os 4 dados do passo 3.</p>
+        <p>Comece pela tela Hoje: ela mostra o que falta para o app ficar pronto.</p>
       </>
     ),
   },

@@ -1,8 +1,10 @@
+import EmBreve from '../components/EmBreve'
+
 export default function Painel() {
   return (
-    <div className="k">
-      <b>Painel</b>
-      <span className="m">Indicadores e gráficos. Em construção.</span>
-    </div>
+    <EmBreve
+      titulo="Painel"
+      texto="Aqui você vai ver quanto faturou, quanto sobrou de lucro e quais serviços compensam mais."
+    />
   )
 }
