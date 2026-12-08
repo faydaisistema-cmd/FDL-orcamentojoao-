@@ -120,19 +120,30 @@ export function alternarAtivo(uid, colecao, id, ativo) {
 
 // Cria o orçamento já numerado. O número vem de um contador em config/geral e é
 // reservado dentro de uma transação, então dois orçamentos nunca ficam com o mesmo número.
-// Por isso precisa de internet: sem conexão devolve erro 'unavailable' e nada é salvo.
-// `cliente` é { id } para um cliente existente ou { novo: { nome, telefone? } }.
+// Por isso precisa de internet: sem conexão devolve erro 'unavailable'.
+//
+// Os ids são gerados UMA vez por formulário (novosIds) e reaproveitados nas tentativas.
+// Se uma tentativa "demorou demais" mas acabou gravando, a próxima encontra o orçamento
+// já criado e só o devolve, em vez de criar outro e pular um número.
 const PRAZO_TRANSACAO_MS = 10000
 
-export async function criarOrcamento(uid, valor, { clienteId, empresa }) {
-  const base = ['users', uid]
-  const configRef = doc(db, ...base, 'config', 'geral')
-  const orcRef = doc(collection(db, ...base, 'orcamentos'))
-  const novoClienteRef = clienteId ? null : doc(collection(db, ...base, 'clientes'))
+export function novosIds(uid) {
+  return {
+    orcamento: doc(collection(db, 'users', uid, 'orcamentos')).id,
+    cliente: doc(collection(db, 'users', uid, 'clientes')).id,
+  }
+}
+
+export async function criarOrcamento(uid, valor, { ids, clienteId, empresa }) {
+  const configRef = doc(db, 'users', uid, 'config', 'geral')
+  const orcRef = doc(db, 'users', uid, 'orcamentos', ids.orcamento)
+  const novoClienteRef = clienteId ? null : doc(db, 'users', uid, 'clientes', ids.cliente)
 
   const transacao = runTransaction(db, async (t) => {
-    const snap = await t.get(configRef)
-    const numero = Number.isInteger(snap.data()?.proximoNumero) ? snap.data().proximoNumero : 1
+    const [config, existente] = await Promise.all([t.get(configRef), t.get(orcRef)])
+    if (existente.exists()) return { id: orcRef.id, numero: existente.data().numero, jaExistia: true }
+
+    const numero = Number.isInteger(config.data()?.proximoNumero) ? config.data().proximoNumero : 1
     const agora = serverTimestamp()
 
     if (novoClienteRef) {
@@ -199,7 +210,13 @@ export function usePesquisas() {
     setEstado({ itens: [], carregando: true, erro: null })
     return onSnapshot(
       query(collection(db, 'pesquisas'), where('donoUid', '==', uid)),
-      (snap) => setEstado({ itens: snap.docs.map((d) => ({ id: d.id, ...d.data() })), carregando: false, erro: null }),
+      { includeMetadataChanges: true },
+      // sincronizada = já gravada no servidor. Enquanto não for, o link cairia em "inválido" para o cliente.
+      (snap) => setEstado({
+        itens: snap.docs.map((d) => ({ id: d.id, sincronizada: !d.metadata.hasPendingWrites, ...d.data() })),
+        carregando: false,
+        erro: null,
+      }),
       (erro) => setEstado({ itens: [], carregando: false, erro })
     )
   }, [uid])
@@ -208,7 +225,7 @@ export function usePesquisas() {
 
 // Monta os dois documentos: a pesquisa e o vínculo no orçamento (pesquisaToken).
 // O link mostra só o primeiro nome do cliente e os nomes dos serviços.
-function gravarPesquisa(lote, uid, orc, empresa) {
+function gravarPesquisa(lote, uid, orc, empresa, camposOrcamento = {}) {
   const token = gerarToken()
   lote.set(doc(db, 'pesquisas', token), {
     donoUid: uid,
@@ -222,15 +239,15 @@ function gravarPesquisa(lote, uid, orc, empresa) {
     notas: null,
     comentario: null,
   })
-  lote.update(doc(db, 'users', uid, 'orcamentos', orc.id), { pesquisaToken: token, atualizadoEm: serverTimestamp() })
+  lote.update(doc(db, 'users', uid, 'orcamentos', orc.id), { ...camposOrcamento, pesquisaToken: token, atualizadoEm: serverTimestamp() })
   return token
 }
 
 // Conclui o serviço e já cria o link da pesquisa, tudo de uma vez.
 export function concluirServico(uid, orc, empresa) {
   const lote = writeBatch(db)
-  lote.update(doc(db, 'users', uid, 'orcamentos', orc.id), { status: 'concluido', concluidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })
-  const token = gravarPesquisa(lote, uid, orc, empresa)
+  // um único update no orçamento: status, data de conclusão e vínculo com a pesquisa
+  const token = gravarPesquisa(lote, uid, orc, empresa, { status: 'concluido', concluidoEm: serverTimestamp() })
   return comPrazo(lote.commit()).then(() => token)
 }
 

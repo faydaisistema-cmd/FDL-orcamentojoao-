@@ -76,7 +76,9 @@ export default function Painel() {
 
           <section className="k">
             <h2 className="sec">Satisfação dos clientes</h2>
-            {sat.respondidas === 0 ? (
+            {pesq.erro ? (
+              <span className="m">Não foi possível carregar a satisfação agora.</span>
+            ) : sat.respondidas === 0 ? (
               <span className="m">{sat.enviadas ? `${sat.enviadas} pesquisa(s) enviada(s), ainda sem resposta.` : 'As pesquisas são criadas quando você conclui um serviço.'}</span>
             ) : (
               <>

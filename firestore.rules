@@ -47,6 +47,24 @@ service cloud.firestore {
       return s in ['pendente', 'parcial', 'pago'];
     }
 
+    // Caminho permitido entre as situações do orçamento. Recusado, cancelado e
+    // concluído são finais. Rascunho não volta depois de enviado.
+    function transicaoValida(de, para) {
+      return de == para
+        || (de == 'rascunho' && para == 'enviado')
+        || (de == 'enviado' && para in ['aprovado', 'recusado'])
+        || (de == 'aprovado' && para in ['agendado', 'cancelado'])
+        || (de == 'agendado' && para in ['em_andamento', 'cancelado'])
+        || (de == 'em_andamento' && para == 'concluido');
+    }
+
+    // Depois de sair de rascunho, itens, totais, cliente e valores ficam travados:
+    // só mudam a situação, o pagamento, a agenda, a conclusão e o vínculo da pesquisa.
+    function camposLiberadosAposRascunho() {
+      return ['status', 'pagamentoStatus', 'pagoEm', 'agendadoPara', 'concluidoEm',
+              'pesquisaToken', 'atualizadoEm'];
+    }
+
     // Campos mínimos de um orçamento (usado em create e update)
     function orcamentoValido() {
       return statusValido(dados().status)
@@ -151,6 +169,7 @@ service cloud.firestore {
 
       // Orçamentos: só rascunho pode ser apagado, e quem saiu de rascunho
       // não volta (senão daria para reabrir como rascunho só para apagar).
+      // As situações seguem um caminho fixo (transicaoValida).
       match /orcamentos/{id} {
         allow read: if dono(uid);
 
@@ -158,8 +177,10 @@ service cloud.firestore {
 
         allow update: if dono(uid)
           && orcamentoValido()
-          // não pode voltar a 'rascunho' depois de enviado/aprovado/etc.
-          && (resource.data.status == 'rascunho' || dados().status != 'rascunho')
+          && transicaoValida(resource.data.status, dados().status)
+          // rascunho pode ser editado; os demais só mudam os campos liberados
+          && (resource.data.status == 'rascunho'
+              || dados().diff(resource.data).affectedKeys().hasOnly(camposLiberadosAposRascunho()))
           // numeração e data de criação podem ser definidas uma vez (se ainda
           // não existem), mas depois de definidas não mudam
           && (resource.data.get('numero', null) == null

@@ -157,14 +157,20 @@ export default function OrcamentoDetalhe() {
               <button type="button" className="b g2" onClick={gerarPesquisa} disabled={ocupado}>Criar link da pesquisa</button>
             </>
           )}
-          {o.pesquisaToken && pesquisa && foiRespondida(pesquisa) && (
+          {pesquisa && foiRespondida(pesquisa) && (
             <>
               <b className="num">{String(mediaNotas(pesquisa.notas)).replace('.', ',')} de 5</b>
               <span className="m">{CRITERIOS.map((c) => `${c.rotulo}: ${pesquisa.notas[c.id]}`).join(' · ')}</span>
               {pesquisa.comentario && <q>{pesquisa.comentario}</q>}
             </>
           )}
-          {o.pesquisaToken && !(pesquisa && foiRespondida(pesquisa)) && (
+          {o.pesquisaToken && !pesquisa && (
+            <span className="m">{pesquisas.erro ? 'Não foi possível carregar a pesquisa agora. Confira se as regras do Firestore foram publicadas.' : 'Preparando o link da pesquisa…'}</span>
+          )}
+          {o.pesquisaToken && pesquisa && !foiRespondida(pesquisa) && pesquisa.sincronizada === false && (
+            <span className="m">Salvando o link no servidor. Ele fica disponível para enviar assim que a internet permitir.</span>
+          )}
+          {o.pesquisaToken && pesquisa && !foiRespondida(pesquisa) && pesquisa.sincronizada !== false && (
             <>
               <span className="m">Aguardando a resposta do cliente. O link aceita uma única resposta.</span>
               <a className="b" target="_blank" rel="noreferrer"

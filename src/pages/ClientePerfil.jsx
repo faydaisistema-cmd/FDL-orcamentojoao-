@@ -18,7 +18,7 @@ export default function ClientePerfil() {
   const r = useMemo(() => resumoCliente(id, orcs.itens, pesq.itens), [id, orcs.itens, pesq.itens])
   const respostas = pesq.itens.filter((p) => p.clienteId === id && p.respondidaEm != null)
     .sort((a, b) => (paraMs(b.respondidaEm) ?? 0) - (paraMs(a.respondidaEm) ?? 0))
-  const erro = clientes.erro || orcs.erro || pesq.erro
+  const erro = clientes.erro || orcs.erro // a satisfação falhar não derruba o perfil
 
   const voltar = <Link to="/mais/clientes" className="voltar"><Icone nome="voltar" tamanho={20} />Clientes</Link>
   if (erro) return <>{voltar}<ErroDados erro={erro} /></>
@@ -44,7 +44,9 @@ export default function ClientePerfil() {
 
       <section className="k">
         <h2 className="sec">Satisfação</h2>
-        {r.satisfacao.respondidas === 0 ? (
+        {pesq.erro ? (
+          <span className="m">Não foi possível carregar a satisfação agora.</span>
+        ) : r.satisfacao.respondidas === 0 ? (
           <span className="m">{r.satisfacao.enviadas ? 'Pesquisa enviada, ainda sem resposta.' : 'Nenhuma pesquisa enviada ainda. Ela é criada quando você conclui um serviço.'}</span>
         ) : respostas.map((p) => (
           <div className="resp" key={p.id}>

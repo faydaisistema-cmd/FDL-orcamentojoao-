@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { criarOrcamento, useClientes, useConfig, useProdutos, useServicos } from '../dados'
+import { criarOrcamento, novosIds, useClientes, useConfig, useProdutos, useServicos } from '../dados'
 import { brl } from '../lib/calculo'
 import { mensagemDados } from '../lib/erros'
 import { montarItem, montarOrcamento } from '../lib/orcamento'
@@ -29,6 +29,7 @@ export default function OrcarNovo() {
   const [erros, setErros] = useState({})
   const [erroGeral, setErroGeral] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const ids = useRef(null) // ids do orçamento e do cliente novo, fixos enquanto o formulário estiver aberto
 
   const porId = useMemo(() => Object.fromEntries(produtos.itens.map((p) => [p.id, p])), [produtos.itens])
   const porServico = useMemo(() => Object.fromEntries(servicos.itens.map((s) => [s.id, s])), [servicos.itens])
@@ -71,11 +72,12 @@ export default function OrcarNovo() {
     if (!valor) return
     setSalvando(true)
     try {
-      const { id } = await criarOrcamento(user.uid, valor, { clienteId: clienteId || null, empresa: config?.empresa })
+      ids.current ??= novosIds(user.uid)
+      const { id } = await criarOrcamento(user.uid, valor, { ids: ids.current, clienteId: clienteId || null, empresa: config?.empresa })
       navegar(`/orcar/${id}`, { replace: true })
     } catch (err) {
       setErroGeral(err?.code === 'unavailable'
-        ? 'Sem internet. O orçamento precisa de conexão para receber o número. Nada foi salvo, tente de novo quando voltar.'
+        ? 'Sem conexão. O orçamento precisa de internet para receber o número. Toque em Salvar de novo quando voltar; se ele já tiver sido salvo, será aberto em vez de duplicar.'
         : mensagemDados(err))
       setSalvando(false)
     }

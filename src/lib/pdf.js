@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf'
 import { brl, paraMs } from './calculo'
 import { dataBR, nomeArquivoPdf, numeroFmt, validadeAte } from './orcamento'
+import { textoPdf as limpo } from './textoPdf'
 
 // PDF do orçamento para o cliente: só o que ele precisa ver (sem custo nem lucro).
 // Usa a fonte padrão do PDF (Helvetica), que cobre acentos do português.
@@ -21,13 +22,13 @@ const LARGURA_NOME = 100
 const dinheiro = (v) => brl(v).replace(/ /g, ' ')
 
 export function gerarPdf(orc, { empresa } = {}) {
-  const nomeEmpresa = String(empresa || orc.empresa || 'Estética do João').trim()
+  const nomeEmpresa = limpo(empresa || orc.empresa) || 'Estética do João'
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const criadoMs = paraMs(orc.criadoEm) ?? Date.now()
   const validade = validadeAte(criadoMs, orc.validadeDias ?? 7)
   const numero = numeroFmt(orc.numero)
 
-  doc.setProperties({ title: `Orçamento ${numero} - ${orc.cliente?.nome ?? ''}`, author: nomeEmpresa })
+  doc.setProperties({ title: `Orçamento ${numero} - ${limpo(orc.cliente?.nome)}`, author: nomeEmpresa })
 
   // ----- Cabeçalho -----
   doc.setFillColor(...GRAFITE).rect(0, 0, 210, 36, 'F')
@@ -43,11 +44,11 @@ export function gerarPdf(orc, { empresa } = {}) {
   doc.setTextColor(...SUAVE).setFontSize(9).text('Cliente', L, y)
   doc.text('Válido até', R, y, { align: 'right' })
   doc.setTextColor(...GRAFITE).setFont('helvetica', 'bold').setFontSize(13)
-  doc.text(doc.splitTextToSize(String(orc.cliente?.nome ?? ''), 110)[0], L, y + 6.5)
+  doc.text(doc.splitTextToSize(limpo(orc.cliente?.nome), 110)[0], L, y + 6.5)
   doc.text(dataBR(validade), R, y + 6.5, { align: 'right' })
   if (orc.cliente?.telefone) {
     doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...SUAVE)
-    doc.text(String(orc.cliente.telefone), L, y + 12.5)
+    doc.text(limpo(orc.cliente.telefone), L, y + 12.5)
   }
   y += 24
 
@@ -69,7 +70,7 @@ export function gerarPdf(orc, { empresa } = {}) {
   cabecalhoTabela()
   doc.setFont('helvetica', 'normal').setFontSize(10.5)
   for (const item of orc.itens ?? []) {
-    const linhas = doc.splitTextToSize(String(item.nome ?? ''), LARGURA_NOME)
+    const linhas = doc.splitTextToSize(limpo(item.nome), LARGURA_NOME)
     const alturaLinha = Math.max(9, linhas.length * 5 + 4)
     if (y + alturaLinha > FIM) {
       novaPagina()
@@ -105,8 +106,9 @@ export function gerarPdf(orc, { empresa } = {}) {
   y += 22
 
   // ----- Observações -----
-  if (orc.observacoes) {
-    const linhas = doc.splitTextToSize(String(orc.observacoes), R - L)
+  const observacoes = limpo(orc.observacoes)
+  if (observacoes) {
+    const linhas = doc.splitTextToSize(observacoes, R - L)
     if (y + 12 > FIM) novaPagina()
     doc.setFont('helvetica', 'bold').setFontSize(9).setTextColor(...SUAVE).text('Observações', L, y)
     y += 5.5
