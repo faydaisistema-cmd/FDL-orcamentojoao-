@@ -4,6 +4,8 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import Hoje from './pages/Hoje'
 import Orcar from './pages/Orcar'
+import OrcarNovo from './pages/OrcarNovo'
+import OrcamentoDetalhe from './pages/OrcamentoDetalhe'
 import Agenda from './pages/Agenda'
 import Painel from './pages/Painel'
 import Mais from './pages/Mais'
@@ -20,6 +22,8 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<Hoje />} />
         <Route path="/orcar" element={<Orcar />} />
+        <Route path="/orcar/novo" element={<OrcarNovo />} />
+        <Route path="/orcar/:id" element={<OrcamentoDetalhe />} />
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/painel" element={<Painel />} />
         <Route path="/mais" element={<Mais />} />

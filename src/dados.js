@@ -1,7 +1,7 @@
 // Camada de dados: tudo que o app lê e grava no Firestore passa por aqui.
 // Caminhos e campos seguem o firestore.rules (tudo dentro de /users/{uid}/...).
 import { useEffect, useState } from 'react'
-import { collection, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
 
@@ -9,7 +9,7 @@ const porNome = (a, b) => String(a.nome ?? '').localeCompare(String(b.nome ?? ''
 
 // ---------- Leitura em tempo real ----------
 
-function useColecao(nome) {
+function useColecao(nome, ordem = porNome) {
   const { user } = useAuth()
   const uid = user?.uid
   const [estado, setEstado] = useState({ itens: [], carregando: true, erro: null })
@@ -20,18 +20,23 @@ function useColecao(nome) {
     return onSnapshot(
       collection(db, 'users', uid, nome),
       (snap) => {
-        const itens = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(porNome)
+        const itens = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(ordem)
         setEstado({ itens, carregando: false, erro: null })
       },
       (erro) => setEstado({ itens: [], carregando: false, erro })
     )
-  }, [uid, nome])
+  }, [uid, nome, ordem])
 
   return estado
 }
 
+// Mais novos primeiro. Um orçamento recém-criado pode ainda não ter data/número do servidor.
+const maisNovoPrimeiro = (a, b) => (b.numero ?? Infinity) - (a.numero ?? Infinity)
+
 export const useProdutos = () => useColecao('produtos')
 export const useServicos = () => useColecao('servicos')
+export const useClientes = () => useColecao('clientes')
+export const useOrcamentos = () => useColecao('orcamentos', maisNovoPrimeiro)
 
 export function useConfig() {
   const { user } = useAuth()
@@ -108,4 +113,55 @@ export function salvarServico(uid, id, valor) {
 // para os orçamentos antigos continuarem corretos.
 export function alternarAtivo(uid, colecao, id, ativo) {
   return comPrazo(updateDoc(doc(db, 'users', uid, colecao, id), { ativo, atualizadoEm: serverTimestamp() }))
+}
+
+// ---------- Orçamentos ----------
+
+// Cria o orçamento já numerado. O número vem de um contador em config/geral e é
+// reservado dentro de uma transação, então dois orçamentos nunca ficam com o mesmo número.
+// Por isso precisa de internet: sem conexão devolve erro 'unavailable' e nada é salvo.
+// `cliente` é { id } para um cliente existente ou { novo: { nome, telefone? } }.
+const PRAZO_TRANSACAO_MS = 10000
+
+export async function criarOrcamento(uid, valor, { clienteId, empresa }) {
+  const base = ['users', uid]
+  const configRef = doc(db, ...base, 'config', 'geral')
+  const orcRef = doc(collection(db, ...base, 'orcamentos'))
+  const novoClienteRef = clienteId ? null : doc(collection(db, ...base, 'clientes'))
+
+  const transacao = runTransaction(db, async (t) => {
+    const snap = await t.get(configRef)
+    const numero = Number.isInteger(snap.data()?.proximoNumero) ? snap.data().proximoNumero : 1
+    const agora = serverTimestamp()
+
+    if (novoClienteRef) {
+      t.set(novoClienteRef, { ...valor.cliente, criadoEm: agora, atualizadoEm: agora })
+    }
+    t.set(orcRef, {
+      ...valor,
+      clienteId: clienteId ?? novoClienteRef.id,
+      empresa: empresa || '',
+      numero,
+      status: 'rascunho',
+      pagamentoStatus: 'pendente',
+      criadoEm: agora,
+      atualizadoEm: agora,
+    })
+    t.set(configRef, { proximoNumero: numero + 1, atualizadoEm: agora }, { merge: true })
+    return { id: orcRef.id, numero }
+  })
+
+  const prazo = new Promise((_, rejeitar) =>
+    setTimeout(() => rejeitar(Object.assign(new Error('sem conexão'), { code: 'unavailable' })), PRAZO_TRANSACAO_MS)
+  )
+  return Promise.race([transacao, prazo])
+}
+
+export function atualizarStatus(uid, id, status) {
+  return comPrazo(updateDoc(doc(db, 'users', uid, 'orcamentos', id), { status, atualizadoEm: serverTimestamp() }))
+}
+
+// As regras só deixam apagar rascunho.
+export function excluirOrcamento(uid, id) {
+  return comPrazo(deleteDoc(doc(db, 'users', uid, 'orcamentos', id)))
 }

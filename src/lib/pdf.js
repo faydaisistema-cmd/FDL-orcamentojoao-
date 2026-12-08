@@ -1,0 +1,134 @@
+import { jsPDF } from 'jspdf'
+import { brl, paraMs } from './calculo'
+import { dataBR, nomeArquivoPdf, numeroFmt, validadeAte } from './orcamento'
+
+// PDF do orçamento para o cliente: só o que ele precisa ver (sem custo nem lucro).
+// Usa a fonte padrão do PDF (Helvetica), que cobre acentos do português.
+// Este arquivo é carregado sob demanda (import()) para não pesar na abertura do app.
+
+const GRAFITE = [20, 33, 43]
+const POLIDOR = [245, 183, 0]
+const SUAVE = [86, 100, 110]
+const LINHA = [203, 211, 216]
+const CLARO = [238, 241, 243]
+
+const L = 16 // margem esquerda (mm)
+const R = 194 // borda direita do conteúdo
+const FIM = 272 // até onde o conteúdo vai antes de quebrar a página
+const COL = { qtd: 128, unit: 160, total: R - 3 } // bordas direitas das colunas
+const LARGURA_NOME = 100
+
+const dinheiro = (v) => brl(v).replace(/ /g, ' ')
+
+export function gerarPdf(orc, { empresa } = {}) {
+  const nomeEmpresa = String(empresa || orc.empresa || 'Estética do João').trim()
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const criadoMs = paraMs(orc.criadoEm) ?? Date.now()
+  const validade = validadeAte(criadoMs, orc.validadeDias ?? 7)
+  const numero = numeroFmt(orc.numero)
+
+  doc.setProperties({ title: `Orçamento ${numero} - ${orc.cliente?.nome ?? ''}`, author: nomeEmpresa })
+
+  // ----- Cabeçalho -----
+  doc.setFillColor(...GRAFITE).rect(0, 0, 210, 36, 'F')
+  doc.setFillColor(...POLIDOR).rect(0, 36, 210, 2, 'F')
+  doc.setTextColor(255, 255, 255).setFont('helvetica', 'bold').setFontSize(21)
+  doc.text(doc.splitTextToSize(nomeEmpresa, 100)[0], L, 21)
+  doc.setFontSize(14).text(`Orçamento nº ${numero}`, R, 17, { align: 'right' })
+  doc.setFont('helvetica', 'normal').setFontSize(9.5).setTextColor(190, 202, 211)
+  doc.text(`Emitido em ${dataBR(criadoMs)}`, R, 24, { align: 'right' })
+
+  // ----- Cliente e validade -----
+  let y = 50
+  doc.setTextColor(...SUAVE).setFontSize(9).text('Cliente', L, y)
+  doc.text('Válido até', R, y, { align: 'right' })
+  doc.setTextColor(...GRAFITE).setFont('helvetica', 'bold').setFontSize(13)
+  doc.text(doc.splitTextToSize(String(orc.cliente?.nome ?? ''), 110)[0], L, y + 6.5)
+  doc.text(dataBR(validade), R, y + 6.5, { align: 'right' })
+  if (orc.cliente?.telefone) {
+    doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...SUAVE)
+    doc.text(String(orc.cliente.telefone), L, y + 12.5)
+  }
+  y += 24
+
+  // ----- Tabela -----
+  const cabecalhoTabela = () => {
+    doc.setFillColor(...CLARO).roundedRect(L, y, R - L, 9, 1.5, 1.5, 'F')
+    doc.setFont('helvetica', 'bold').setFontSize(9.5).setTextColor(...GRAFITE)
+    doc.text('Serviço', L + 3, y + 6)
+    doc.text('Qtd', COL.qtd, y + 6, { align: 'right' })
+    doc.text('Valor unitário', COL.unit, y + 6, { align: 'right' })
+    doc.text('Total', COL.total, y + 6, { align: 'right' })
+    y += 12
+  }
+  const novaPagina = () => {
+    doc.addPage()
+    y = 20
+  }
+
+  cabecalhoTabela()
+  doc.setFont('helvetica', 'normal').setFontSize(10.5)
+  for (const item of orc.itens ?? []) {
+    const linhas = doc.splitTextToSize(String(item.nome ?? ''), LARGURA_NOME)
+    const alturaLinha = Math.max(9, linhas.length * 5 + 4)
+    if (y + alturaLinha > FIM) {
+      novaPagina()
+      cabecalhoTabela()
+    }
+    doc.setFont('helvetica', 'normal').setFontSize(10.5).setTextColor(...GRAFITE)
+    doc.text(linhas, L + 3, y + 4.5)
+    doc.text(String(item.quantidade), COL.qtd, y + 4.5, { align: 'right' })
+    doc.text(dinheiro(item.precoUnitario), COL.unit, y + 4.5, { align: 'right' })
+    doc.setFont('helvetica', 'bold').text(dinheiro(item.preco), COL.total, y + 4.5, { align: 'right' })
+    y += alturaLinha
+    doc.setDrawColor(...LINHA).setLineWidth(0.2).line(L, y - 1.5, R, y - 1.5)
+  }
+
+  // ----- Totais -----
+  const t = orc.totais ?? {}
+  if (y + 36 > FIM) novaPagina()
+  y += 5
+  const xRotulo = R - 76
+  doc.setFont('helvetica', 'normal').setFontSize(10.5).setTextColor(...SUAVE)
+  doc.text('Subtotal', xRotulo, y)
+  doc.setTextColor(...GRAFITE).text(dinheiro(t.subtotal ?? t.total ?? 0), COL.total, y, { align: 'right' })
+  y += 6.5
+  if (t.desconto > 0) {
+    doc.setTextColor(...SUAVE).text('Desconto', xRotulo, y)
+    doc.setTextColor(...GRAFITE).text(`- ${dinheiro(t.desconto)}`, COL.total, y, { align: 'right' })
+    y += 6.5
+  }
+  y += 1.5
+  doc.setFillColor(...GRAFITE).roundedRect(xRotulo - 4, y - 1, R - xRotulo + 4, 13, 2, 2, 'F')
+  doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(255, 255, 255).text('Total', xRotulo, y + 7.5)
+  doc.setFontSize(15).setTextColor(...POLIDOR).text(dinheiro(t.total ?? 0), COL.total, y + 8, { align: 'right' })
+  y += 22
+
+  // ----- Observações -----
+  if (orc.observacoes) {
+    const linhas = doc.splitTextToSize(String(orc.observacoes), R - L)
+    if (y + 12 > FIM) novaPagina()
+    doc.setFont('helvetica', 'bold').setFontSize(9).setTextColor(...SUAVE).text('Observações', L, y)
+    y += 5.5
+    doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...GRAFITE)
+    for (const linha of linhas) {
+      if (y > FIM) novaPagina()
+      doc.text(linha, L, y)
+      y += 5
+    }
+  }
+
+  // ----- Rodapé de todas as páginas -----
+  const paginas = doc.getNumberOfPages()
+  for (let i = 1; i <= paginas; i++) {
+    doc.setPage(i)
+    doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...SUAVE)
+    doc.text(`Orçamento nº ${numero}  -  válido até ${dataBR(validade)}`, L, 288)
+    doc.text(`Página ${i} de ${paginas}`, R, 288, { align: 'right' })
+  }
+
+  return {
+    blob: new Blob([doc.output('arraybuffer')], { type: 'application/pdf' }),
+    nome: nomeArquivoPdf(orc),
+  }
+}

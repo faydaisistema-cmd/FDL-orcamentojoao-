@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../auth'
+import { atualizarStatus, excluirOrcamento, useConfig, useOrcamentos } from '../dados'
+import { brl, paraMs } from '../lib/calculo'
+import { mensagemDados } from '../lib/erros'
+import { ACAO_STATUS, STATUS, dataBR, numeroFmt, proximosStatus, validadeAte } from '../lib/orcamento'
+import { Icone } from '../components/Icone'
+import ErroDados from '../components/ErroDados'
+
+export default function OrcamentoDetalhe() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const navegar = useNavigate()
+  const { itens, carregando, erro } = useOrcamentos()
+  const { config } = useConfig()
+  const [ocupado, setOcupado] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [confirmaExcluir, setConfirmaExcluir] = useState(false)
+  const o = itens.find((x) => x.id === id)
+
+  async function gerar() {
+    const { gerarPdf } = await import('../lib/pdf') // só carrega ao usar
+    return gerarPdf(o, { empresa: o.empresa || config?.empresa })
+  }
+  async function baixar() {
+    setOcupado(true); setMsg('')
+    try {
+      const { blob, nome } = await gerar()
+      const url = URL.createObjectURL(blob)
+      const a = Object.assign(document.createElement('a'), { href: url, download: nome })
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 10000)
+    } catch { setMsg('Não foi possível gerar o PDF. Tente de novo.') }
+    setOcupado(false)
+  }
+  async function compartilhar() {
+    setOcupado(true); setMsg('')
+    try {
+      const { blob, nome } = await gerar()
+      const arquivo = new File([blob], nome, { type: 'application/pdf' })
+      if (navigator.canShare?.({ files: [arquivo] })) await navigator.share({ files: [arquivo], title: `Orçamento ${numeroFmt(o.numero)}` })
+      else setMsg('Este aparelho não compartilha arquivos. Use Baixar PDF.')
+    } catch (e) { if (e?.name !== 'AbortError') setMsg('Não foi possível compartilhar. Use Baixar PDF.') }
+    setOcupado(false)
+  }
+  async function mudar(status) {
+    setOcupado(true); setMsg('')
+    try { await atualizarStatus(user.uid, o.id, status) } catch (e) { setMsg(mensagemDados(e)) }
+    setOcupado(false)
+  }
+  async function excluir() {
+    setOcupado(true); setMsg('')
+    try { await excluirOrcamento(user.uid, o.id); navegar('/orcar', { replace: true }) }
+    catch (e) { setMsg(mensagemDados(e)); setOcupado(false) }
+  }
+
+  const voltar = <Link to="/orcar" className="voltar"><Icone nome="voltar" tamanho={20} />Orçamentos</Link>
+  if (erro) return <>{voltar}<ErroDados erro={erro} /></>
+  if (carregando) return <>{voltar}<p className="m">Carregando…</p></>
+  if (!o) return <>{voltar}<div className="vazio"><b>Orçamento não encontrado</b><Link className="b" to="/orcar">Ver orçamentos</Link></div></>
+
+  const ms = paraMs(o.criadoEm)
+  const t = o.totais ?? {}
+  const pdfPronto = o.numero != null
+  return (
+    <>
+      {voltar}
+      <h1 className="tit">Orçamento {numeroFmt(o.numero)}</h1>
+      <div className="k">
+        <span className="chip">{STATUS[o.status] ?? o.status}</span>
+        <b className="orc-cliente">{o.cliente?.nome}</b>
+        {o.cliente?.telefone && <span className="m">{o.cliente.telefone}</span>}
+        {ms && <span className="m">Emitido em {dataBR(ms)} · válido até {dataBR(validadeAte(ms, o.validadeDias ?? 7))}</span>}
+      </div>
+
+      <div className="k">
+        {(o.itens ?? []).map((i, n) => (
+          <div className="orc-linha ro" key={n}>
+            <div className="orc-nome"><b>{i.nome}</b><span className="m">{i.quantidade} × {brl(i.precoUnitario)}</span></div>
+            <b className="orc-valor">{brl(i.preco)}</b>
+          </div>
+        ))}
+      </div>
+
+      <section className="resumo">
+        <div><span>Subtotal</span><b>{brl(t.subtotal ?? t.total)}</b></div>
+        {t.desconto > 0 && <div><span>Desconto</span><b>− {brl(t.desconto)}</b></div>}
+        <div className="total"><span>Total</span><b>{brl(t.total)}</b></div>
+        <div className="interno"><span>Seu lucro previsto (só você vê)</span><b>{brl(t.lucroPrevisto)}</b></div>
+      </section>
+
+      {o.observacoes && <div className="k"><span className="m">Observações</span><span>{o.observacoes}</span></div>}
+
+      <div className="orc-acoes">
+        <button type="button" className="b" onClick={baixar} disabled={ocupado || !pdfPronto}>Baixar PDF</button>
+        {typeof navigator !== 'undefined' && navigator.canShare && (
+          <button type="button" className="b g2" onClick={compartilhar} disabled={ocupado || !pdfPronto}>Compartilhar</button>
+        )}
+        {proximosStatus(o.status).map((s) => (
+          <button key={s} type="button" className="b g2" onClick={() => mudar(s)} disabled={ocupado}>{ACAO_STATUS[s]}</button>
+        ))}
+        {o.status === 'rascunho' && !confirmaExcluir && (
+          <button type="button" className="texto-btn" onClick={() => setConfirmaExcluir(true)}>Excluir rascunho</button>
+        )}
+        {confirmaExcluir && (
+          <div className="k">
+            <span>Excluir este rascunho? Não dá para desfazer.</span>
+            <button type="button" className="b g2" onClick={() => setConfirmaExcluir(false)}>Manter</button>
+            <button type="button" className="b" onClick={excluir} disabled={ocupado}>Excluir</button>
+          </div>
+        )}
+      </div>
+      {msg && <p className="erro" role="alert">{msg}</p>}
+    </>
+  )
+}
