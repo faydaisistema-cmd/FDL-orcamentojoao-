@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { atualizarStatus, excluirOrcamento, useConfig, useOrcamentos } from '../dados'
+import { agendarOrcamento, atualizarStatus, excluirOrcamento, useConfig, useOrcamentos } from '../dados'
 import { brl, paraMs } from '../lib/calculo'
 import { mensagemDados } from '../lib/erros'
-import { ACAO_STATUS, STATUS, dataBR, numeroFmt, proximosStatus, validadeAte } from '../lib/orcamento'
+import { ACAO_STATUS, STATUS, dataBR, numeroFmt, podeAgendar, proximosStatus, validadeAte } from '../lib/orcamento'
+import { horaBR, lerDataHora, paraCampos, rotuloDia } from '../lib/agenda'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
 
@@ -18,6 +19,9 @@ export default function OrcamentoDetalhe() {
   const [msg, setMsg] = useState('')
   const [confirmaExcluir, setConfirmaExcluir] = useState(false)
   const o = itens.find((x) => x.id === id)
+  const [data, setData] = useState(null)
+  const [hora, setHora] = useState(null)
+  const [erroData, setErroData] = useState('')
 
   async function gerar() {
     const { gerarPdf } = await import('../lib/pdf') // só carrega ao usar
@@ -49,6 +53,17 @@ export default function OrcamentoDetalhe() {
     try { await atualizarStatus(user.uid, o.id, status) } catch (e) { setMsg(mensagemDados(e)) }
     setOcupado(false)
   }
+  async function agendar(e) {
+    e.preventDefault()
+    const marcado = paraMs(o.agendadoPara)
+    const atual = marcado ? paraCampos(marcado) : { data: '', hora: '08:00' }
+    const { erro: msgErro, ms: quando } = lerDataHora(data ?? atual.data, hora ?? atual.hora)
+    setErroData(msgErro ?? '')
+    if (!quando) return
+    setOcupado(true); setMsg('')
+    try { await agendarOrcamento(user.uid, o.id, quando); setData(null); setHora(null) } catch (err) { setMsg(mensagemDados(err)) }
+    setOcupado(false)
+  }
   async function excluir() {
     setOcupado(true); setMsg('')
     try { await excluirOrcamento(user.uid, o.id); navegar('/orcar', { replace: true }) }
@@ -63,6 +78,8 @@ export default function OrcamentoDetalhe() {
   const ms = paraMs(o.criadoEm)
   const t = o.totais ?? {}
   const pdfPronto = o.numero != null
+  const marcado = paraMs(o.agendadoPara)
+  const campos = marcado ? paraCampos(marcado) : { data: '', hora: '08:00' }
   return (
     <>
       {voltar}
@@ -71,6 +88,7 @@ export default function OrcamentoDetalhe() {
         <span className="chip">{STATUS[o.status] ?? o.status}</span>
         <b className="orc-cliente">{o.cliente?.nome}</b>
         {o.cliente?.telefone && <span className="m">{o.cliente.telefone}</span>}
+        {marcado && o.status !== 'concluido' && <span className="orc-quando">{rotuloDia(marcado)} às {horaBR(marcado)}</span>}
         {ms && <span className="m">Emitido em {dataBR(ms)} · válido até {dataBR(validadeAte(ms, o.validadeDias ?? 7))}</span>}
       </div>
 
@@ -91,6 +109,22 @@ export default function OrcamentoDetalhe() {
       </section>
 
       {o.observacoes && <div className="k"><span className="m">Observações</span><span>{o.observacoes}</span></div>}
+
+      {podeAgendar(o.status) && (
+        <form className="k" onSubmit={agendar} noValidate>
+          <h2 className="sec">{o.status === 'agendado' ? 'Remarcar serviço' : 'Agendar serviço'}</h2>
+          <div className="g-dh">
+            <label className="f">Dia
+              <input type="date" value={data ?? campos.data} onChange={(e) => { setData(e.target.value); setErroData('') }} aria-invalid={!!erroData} />
+            </label>
+            <label className="f">Hora
+              <input type="time" value={hora ?? campos.hora} onChange={(e) => { setHora(e.target.value); setErroData('') }} aria-invalid={!!erroData} />
+            </label>
+          </div>
+          {erroData && <span className="erro" role="alert">{erroData}</span>}
+          <button type="submit" className="b" disabled={ocupado}>{o.status === 'agendado' ? 'Remarcar' : 'Agendar'}</button>
+        </form>
+      )}
 
       <div className="orc-acoes">
         <button type="button" className="b" onClick={baixar} disabled={ocupado || !pdfPronto}>Baixar PDF</button>

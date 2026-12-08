@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  montarItem, montarOrcamento, proximosStatus, numeroFmt, validadeAte, nomeArquivoPdf, STATUS,
+  montarItem, montarOrcamento, proximosStatus, podeAgendar, numeroFmt, validadeAte, nomeArquivoPdf, STATUS,
 } from './orcamento'
 
 const config = { valorHora: 60, margemPadrao: 40 }
@@ -110,7 +110,12 @@ describe('situação e datas', () => {
   it('próximos status', () => {
     expect(proximosStatus('rascunho')).toEqual(['enviado'])
     expect(proximosStatus('enviado')).toEqual(['aprovado', 'recusado'])
-    expect(proximosStatus('aprovado')).toEqual([])
+    expect(proximosStatus('aprovado')).toEqual(['cancelado'])
+    expect(proximosStatus('agendado')).toEqual(['em_andamento', 'cancelado'])
+    expect(proximosStatus('em_andamento')).toEqual(['concluido'])
+    expect(proximosStatus('concluido')).toEqual([])
+    expect(podeAgendar('aprovado')).toBe(true)
+    expect(podeAgendar('enviado')).toBe(false)
     expect(proximosStatus('qualquer')).toEqual([])
   })
   it('nunca volta para rascunho (as regras do Firestore também barram)', () => {

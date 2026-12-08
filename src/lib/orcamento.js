@@ -103,10 +103,21 @@ export const ACAO_STATUS = {
   enviado: 'Marcar como enviado',
   aprovado: 'O cliente aprovou',
   recusado: 'O cliente recusou',
+  em_andamento: 'Iniciar serviço',
+  concluido: 'Concluir serviço',
+  cancelado: 'Cancelar serviço',
 }
 
-// Próximos passos possíveis. Agendar, executar e concluir vêm junto com a Agenda.
-export const proximosStatus = (status) => ({ rascunho: ['enviado'], enviado: ['aprovado', 'recusado'] }[status] ?? [])
+// Próximos passos por botão. Aprovado -> agendado pede dia e hora, então tem formulário próprio.
+export const proximosStatus = (status) => ({
+  rascunho: ['enviado'],
+  enviado: ['aprovado', 'recusado'],
+  aprovado: ['cancelado'],
+  agendado: ['em_andamento', 'cancelado'],
+  em_andamento: ['concluido'],
+}[status] ?? [])
+
+export const podeAgendar = (status) => status === 'aprovado' || status === 'agendado'
 
 // ---------- Datas e nomes ----------
 

@@ -1,7 +1,7 @@
 // Camada de dados: tudo que o app lê e grava no Firestore passa por aqui.
 // Caminhos e campos seguem o firestore.rules (tudo dentro de /users/{uid}/...).
 import { useEffect, useState } from 'react'
-import { collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import { Timestamp, collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
 
@@ -164,4 +164,13 @@ export function atualizarStatus(uid, id, status) {
 // As regras só deixam apagar rascunho.
 export function excluirOrcamento(uid, id) {
   return comPrazo(deleteDoc(doc(db, 'users', uid, 'orcamentos', id)))
+}
+
+// Marca (ou remarca) o dia e a hora do serviço. Só vale para orçamento aprovado ou já agendado.
+export function agendarOrcamento(uid, id, quandoMs) {
+  return comPrazo(updateDoc(doc(db, 'users', uid, 'orcamentos', id), {
+    status: 'agendado',
+    agendadoPara: Timestamp.fromMillis(quandoMs),
+    atualizadoEm: serverTimestamp(),
+  }))
 }
