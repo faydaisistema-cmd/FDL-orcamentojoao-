@@ -56,6 +56,54 @@ service cloud.firestore {
         && numeroNaoNegativo(dados().totais.total);
     }
 
+    // Nota de 1 a 5 (número inteiro)
+    function nota(v) {
+      return v is int && v >= 1 && v <= 5;
+    }
+
+    function notasValidas(n) {
+      return n is map
+        && n.keys().hasOnly(['qualidade', 'pontualidade', 'atendimento'])
+        && n.size() == 3
+        && nota(n.qualidade) && nota(n.pontualidade) && nota(n.atendimento);
+    }
+
+    function usuarioAutorizado() {
+      return logado() && request.auth.uid in uidsPermitidos();
+    }
+
+    // ---------- Pesquisa de satisfação (o cliente responde sem login) ----------
+    // O código do link (32 letras/números aleatórios) é o id do documento.
+    //  - get: qualquer pessoa com o link lê aquela pesquisa; listar é negado.
+    //  - update: sem login, UMA única vez: só se ainda não foi respondida e só
+    //    mexendo em respondidaEm, notas e comentario.
+    //  - create: só o João; delete: ninguém.
+    match /pesquisas/{token} {
+      allow get: if true;
+
+      allow list: if usuarioAutorizado()
+        && resource.data.donoUid == request.auth.uid;
+
+      allow create: if usuarioAutorizado()
+        && token.size() == 32
+        && dados().donoUid == request.auth.uid
+        && textoValido(dados().clienteNome, 120)
+        && dados().servicos is list
+        && dados().servicos.size() <= 50
+        && dados().get('respondidaEm', null) == null
+        && dados().get('notas', null) == null
+        && dados().get('comentario', null) == null;
+
+      allow update: if resource.data.get('respondidaEm', null) == null
+        && dados().diff(resource.data).affectedKeys().hasOnly(['respondidaEm', 'notas', 'comentario'])
+        && dados().respondidaEm == request.time
+        && notasValidas(dados().notas)
+        && dados().comentario is string
+        && dados().comentario.size() <= 500;
+
+      allow delete: if false;
+    }
+
     // ---------- Dados do usuário ----------
     match /users/{uid} {
 

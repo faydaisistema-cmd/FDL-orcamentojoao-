@@ -1,9 +1,10 @@
 // Camada de dados: tudo que o app lê e grava no Firestore passa por aqui.
 // Caminhos e campos seguem o firestore.rules (tudo dentro de /users/{uid}/...).
 import { useEffect, useState } from 'react'
-import { Timestamp, collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import { Timestamp, collection, deleteDoc, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
+import { gerarToken, primeiroNome } from './lib/pesquisa'
 
 const porNome = (a, b) => String(a.nome ?? '').localeCompare(String(b.nome ?? ''), 'pt-BR')
 
@@ -183,4 +184,75 @@ export function agendarOrcamento(uid, id, quandoMs) {
     agendadoPara: Timestamp.fromMillis(quandoMs),
     atualizadoEm: serverTimestamp(),
   }))
+}
+
+// ---------- Pesquisa de satisfação ----------
+// Fica em /pesquisas/{token} (fora de /users) porque o cliente responde sem login.
+// O token é o código do link. O João lê tudo que é dele pelo campo donoUid.
+
+export function usePesquisas() {
+  const { user } = useAuth()
+  const uid = user?.uid
+  const [estado, setEstado] = useState({ itens: [], carregando: true, erro: null })
+  useEffect(() => {
+    if (!uid) return undefined
+    setEstado({ itens: [], carregando: true, erro: null })
+    return onSnapshot(
+      query(collection(db, 'pesquisas'), where('donoUid', '==', uid)),
+      (snap) => setEstado({ itens: snap.docs.map((d) => ({ id: d.id, ...d.data() })), carregando: false, erro: null }),
+      (erro) => setEstado({ itens: [], carregando: false, erro })
+    )
+  }, [uid])
+  return estado
+}
+
+// Monta os dois documentos: a pesquisa e o vínculo no orçamento (pesquisaToken).
+// O link mostra só o primeiro nome do cliente e os nomes dos serviços.
+function gravarPesquisa(lote, uid, orc, empresa) {
+  const token = gerarToken()
+  lote.set(doc(db, 'pesquisas', token), {
+    donoUid: uid,
+    orcamentoId: orc.id,
+    clienteId: orc.clienteId ?? null,
+    clienteNome: primeiroNome(orc.cliente?.nome),
+    servicos: (orc.itens ?? []).slice(0, 50).map((i) => String(i.nome).slice(0, 120)),
+    empresa: String(empresa || orc.empresa || '').slice(0, 120),
+    criadoEm: serverTimestamp(),
+    respondidaEm: null,
+    notas: null,
+    comentario: null,
+  })
+  lote.update(doc(db, 'users', uid, 'orcamentos', orc.id), { pesquisaToken: token, atualizadoEm: serverTimestamp() })
+  return token
+}
+
+// Conclui o serviço e já cria o link da pesquisa, tudo de uma vez.
+export function concluirServico(uid, orc, empresa) {
+  const lote = writeBatch(db)
+  lote.update(doc(db, 'users', uid, 'orcamentos', orc.id), { status: 'concluido', concluidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() })
+  const token = gravarPesquisa(lote, uid, orc, empresa)
+  return comPrazo(lote.commit()).then(() => token)
+}
+
+// Para serviço concluído antes de existir a pesquisa.
+export function criarPesquisa(uid, orc, empresa) {
+  const lote = writeBatch(db)
+  const token = gravarPesquisa(lote, uid, orc, empresa)
+  return comPrazo(lote.commit()).then(() => token)
+}
+
+// ----- Parte pública (sem login) -----
+
+export async function getPesquisa(token) {
+  const snap = await getDoc(doc(db, 'pesquisas', token))
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null
+}
+
+// As regras só aceitam a primeira resposta; qualquer outra é negada (permission-denied).
+export function responderPesquisa(token, { notas, comentario }) {
+  const envio = updateDoc(doc(db, 'pesquisas', token), { respondidaEm: serverTimestamp(), notas, comentario })
+  const prazo = new Promise((_, rejeitar) =>
+    setTimeout(() => rejeitar(Object.assign(new Error('sem conexão'), { code: 'unavailable' })), 15000)
+  )
+  return Promise.race([envio, prazo])
 }

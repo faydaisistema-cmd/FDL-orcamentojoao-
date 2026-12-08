@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
-import { useOrcamentos } from '../dados'
+import { useOrcamentos, usePesquisas } from '../dados'
 import { brl } from '../lib/calculo'
+import { CRITERIOS, resumoPesquisas } from '../lib/pesquisa'
+import { dataBR } from '../lib/orcamento'
 import { mesDe, mesIgual, resumoMes, rotuloMes, somarMes, topServicos } from '../lib/painel'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
@@ -9,6 +11,8 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
 
 export default function Painel() {
   const { itens, carregando, erro } = useOrcamentos()
+  const pesq = usePesquisas()
+  const sat = useMemo(() => resumoPesquisas(pesq.itens), [pesq.itens])
   const hoje = mesDe(Date.now())
   const [mes, setMes] = useState(hoje)
   const r = useMemo(() => resumoMes(itens, mes), [itens, mes])
@@ -69,6 +73,29 @@ export default function Painel() {
             <b className="num">{brl(r.aguardando.valor)}</b>
             <span className="m">{plural(r.aguardando.qtd, 'orçamento', 'orçamentos')}</span>
           </div>
+
+          <section className="k">
+            <h2 className="sec">Satisfação dos clientes</h2>
+            {sat.respondidas === 0 ? (
+              <span className="m">{sat.enviadas ? `${sat.enviadas} pesquisa(s) enviada(s), ainda sem resposta.` : 'As pesquisas são criadas quando você conclui um serviço.'}</span>
+            ) : (
+              <>
+                <b className="num">{String(sat.media).replace('.', ',')} de 5</b>
+                <span className="m">{plural(sat.respondidas, 'resposta', 'respostas')} de {sat.enviadas} enviadas ({sat.taxa}%). Soma de todos os meses.</span>
+                <ul className="top">
+                  {CRITERIOS.map((c) => (
+                    <li key={c.id}><span>{c.rotulo}</span><b className="num">{String(sat.porCriterio[c.id]).replace('.', ',')}</b></li>
+                  ))}
+                </ul>
+                {sat.comentarios.map((c, i) => (
+                  <div className="resp" key={i}>
+                    <q>{c.texto}</q>
+                    <span className="m">{c.cliente}{c.quando ? ` · ${dataBR(c.quando)}` : ''}</span>
+                  </div>
+                ))}
+              </>
+            )}
+          </section>
 
           {top.length > 0 && (
             <section className="k">

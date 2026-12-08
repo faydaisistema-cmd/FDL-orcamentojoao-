@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { agendarOrcamento, atualizarPagamento, atualizarStatus, excluirOrcamento, useConfig, useOrcamentos } from '../dados'
+import { agendarOrcamento, atualizarPagamento, atualizarStatus, concluirServico, criarPesquisa, usePesquisas, excluirOrcamento, useConfig, useOrcamentos } from '../dados'
 import { brl, paraMs } from '../lib/calculo'
 import { mensagemDados } from '../lib/erros'
 import { ACAO_STATUS, STATUS, dataBR, numeroFmt, podeAgendar, proximosStatus, validadeAte } from '../lib/orcamento'
+import { foiRespondida, linkPesquisa, mediaNotas, mensagemPesquisa, urlWhatsApp, CRITERIOS } from '../lib/pesquisa'
 import { horaBR, lerDataHora, paraCampos, rotuloDia } from '../lib/agenda'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
@@ -15,6 +16,7 @@ export default function OrcamentoDetalhe() {
   const navegar = useNavigate()
   const { itens, carregando, erro } = useOrcamentos()
   const { config } = useConfig()
+  const pesquisas = usePesquisas()
   const [ocupado, setOcupado] = useState(false)
   const [msg, setMsg] = useState('')
   const [confirmaExcluir, setConfirmaExcluir] = useState(false)
@@ -50,7 +52,10 @@ export default function OrcamentoDetalhe() {
   }
   async function mudar(status) {
     setOcupado(true); setMsg('')
-    try { await atualizarStatus(user.uid, o.id, status) } catch (e) { setMsg(mensagemDados(e)) }
+    try {
+      if (status === 'concluido') await concluirServico(user.uid, o, config?.empresa) // já cria o link da pesquisa
+      else await atualizarStatus(user.uid, o.id, status)
+    } catch (e) { setMsg(mensagemDados(e)) }
     setOcupado(false)
   }
   async function agendar(e) {
@@ -63,6 +68,14 @@ export default function OrcamentoDetalhe() {
     setOcupado(true); setMsg('')
     try { await agendarOrcamento(user.uid, o.id, quando); setData(null); setHora(null) } catch (err) { setMsg(mensagemDados(err)) }
     setOcupado(false)
+  }
+  async function gerarPesquisa() {
+    setOcupado(true); setMsg('')
+    try { await criarPesquisa(user.uid, o, config?.empresa) } catch (e) { setMsg(mensagemDados(e)) }
+    setOcupado(false)
+  }
+  async function copiarLink(link) {
+    try { await navigator.clipboard.writeText(link); setMsg('Link copiado.') } catch { setMsg(`Copie o link: ${link}`) }
   }
   async function pagar(pago) {
     setOcupado(true); setMsg('')
@@ -83,6 +96,8 @@ export default function OrcamentoDetalhe() {
   const ms = paraMs(o.criadoEm)
   const t = o.totais ?? {}
   const pdfPronto = o.numero != null
+  const pesquisa = o.pesquisaToken ? pesquisas.itens.find((p) => p.id === o.pesquisaToken) : null
+  const link = o.pesquisaToken ? linkPesquisa(o.pesquisaToken, window.location.origin) : ''
   const marcado = paraMs(o.agendadoPara)
   const campos = marcado ? paraCampos(marcado) : { data: '', hora: '08:00' }
   return (
@@ -91,7 +106,9 @@ export default function OrcamentoDetalhe() {
       <h1 className="tit">Orçamento {numeroFmt(o.numero)}</h1>
       <div className="k">
         <span className="chip">{STATUS[o.status] ?? o.status}</span>
-        <b className="orc-cliente">{o.cliente?.nome}</b>
+        {o.clienteId
+          ? <Link className="orc-cliente" to={`/mais/clientes/${o.clienteId}`}><b>{o.cliente?.nome}</b></Link>
+          : <b className="orc-cliente">{o.cliente?.nome}</b>}
         {o.cliente?.telefone && <span className="m">{o.cliente.telefone}</span>}
         {marcado && o.status !== 'concluido' && <span className="orc-quando">{rotuloDia(marcado)} às {horaBR(marcado)}</span>}
         {ms && <span className="m">Emitido em {dataBR(ms)} · válido até {dataBR(validadeAte(ms, o.validadeDias ?? 7))}</span>}
@@ -129,6 +146,35 @@ export default function OrcamentoDetalhe() {
           {erroData && <span className="erro" role="alert">{erroData}</span>}
           <button type="submit" className="b" disabled={ocupado}>{o.status === 'agendado' ? 'Remarcar' : 'Agendar'}</button>
         </form>
+      )}
+
+      {o.status === 'concluido' && (
+        <section className="k">
+          <h2 className="sec">Pesquisa de satisfação</h2>
+          {!o.pesquisaToken && (
+            <>
+              <span className="m">Este serviço ainda não tem pesquisa.</span>
+              <button type="button" className="b g2" onClick={gerarPesquisa} disabled={ocupado}>Criar link da pesquisa</button>
+            </>
+          )}
+          {o.pesquisaToken && pesquisa && foiRespondida(pesquisa) && (
+            <>
+              <b className="num">{String(mediaNotas(pesquisa.notas)).replace('.', ',')} de 5</b>
+              <span className="m">{CRITERIOS.map((c) => `${c.rotulo}: ${pesquisa.notas[c.id]}`).join(' · ')}</span>
+              {pesquisa.comentario && <q>{pesquisa.comentario}</q>}
+            </>
+          )}
+          {o.pesquisaToken && !(pesquisa && foiRespondida(pesquisa)) && (
+            <>
+              <span className="m">Aguardando a resposta do cliente. O link aceita uma única resposta.</span>
+              <a className="b" target="_blank" rel="noreferrer"
+                href={urlWhatsApp(o.cliente?.telefone, mensagemPesquisa({ nome: o.cliente?.nome, empresa: o.empresa || config?.empresa, link }))}>
+                Enviar pelo WhatsApp
+              </a>
+              <button type="button" className="b g2" onClick={() => copiarLink(link)}>Copiar link</button>
+            </>
+          )}
+        </section>
       )}
 
       {['aprovado', 'agendado', 'em_andamento', 'concluido'].includes(o.status) && (

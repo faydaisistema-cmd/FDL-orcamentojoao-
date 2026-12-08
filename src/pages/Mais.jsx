@@ -22,6 +22,7 @@ export default function Mais() {
     <>
       <h1 className="tit">Mais</h1>
       <div className="lista-nav">
+        <Linha icone="doc" titulo="Clientes" texto="Dados, histórico e satisfação de cada cliente." para="/mais/clientes" />
         <Linha icone="tag" titulo="Catálogo" texto="Serviços e produtos, com o preço sugerido de cada serviço." para="/mais/catalogo" />
         <Linha icone="engrenagem" titulo="Configurações" texto="Valor da hora e margem padrão." para="/mais/configuracoes" />
       </div>
