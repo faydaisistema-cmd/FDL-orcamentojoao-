@@ -48,6 +48,29 @@ export function formatarTempo(min) {
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`
 }
 
+// ---------- Configurações ----------
+
+// Valida valor da hora e margem padrão (usado em Configurações e no guia de primeiros passos).
+// `empresa` é opcional: só entra no resultado quando for informada.
+export function validarConfig({ valorHora, margem, empresa }) {
+  const erros = {}
+  const h = lerNumero(valorHora)
+  if (h === null || h <= 0) erros.valorHora = 'Informe quanto vale uma hora do seu trabalho, por exemplo 70.'
+  else if (h > 10000) erros.valorHora = 'Esse valor parece alto demais. Confira.'
+
+  const m = lerNumero(margem)
+  if (m === null) erros.margem = 'Informe a margem em %, por exemplo 40.'
+  else if (m > 1000) erros.margem = 'A margem passa de 1000%. Confira.'
+
+  const e = empresa === undefined ? undefined : String(empresa).trim()
+  if (e !== undefined && e.length > 80) erros.empresa = 'Use no máximo 80 letras.'
+
+  if (Object.keys(erros).length) return { erros, valor: null }
+  const valor = { valorHora: h, margemPadrao: m }
+  if (e !== undefined) valor.empresa = e
+  return { erros, valor }
+}
+
 // ---------- Produtos ----------
 
 // Custo de cada uso com 4 casas: um produto barato que rende muito (R$ 5 / 200 usos)

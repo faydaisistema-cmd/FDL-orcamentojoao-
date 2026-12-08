@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { useConfig, salvarConfig } from '../dados'
 import { brl, centavos } from '../lib/calculo'
-import { lerNumero, paraCampo, pct } from '../lib/catalogo'
+import { lerNumero, paraCampo, pct, validarConfig } from '../lib/catalogo'
 import { mensagemDados } from '../lib/erros'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
@@ -29,20 +29,13 @@ export default function Configuracoes() {
 
   async function salvar(e) {
     e.preventDefault()
-    const novos = {}
-    const h = lerNumero(valorHora)
-    if (h === null || h <= 0) novos.valorHora = 'Informe quanto vale uma hora do seu trabalho, por exemplo 70.'
-    else if (h > 10000) novos.valorHora = 'Esse valor parece alto demais. Confira.'
-    const m = lerNumero(margem)
-    if (m === null) novos.margem = 'Informe a margem em %, por exemplo 40.'
-    else if (m > 1000) novos.margem = 'A margem passa de 1000%. Confira.'
-    if (empresa.trim().length > 80) novos.empresa = 'Use no máximo 80 letras.'
+    const { erros: novos, valor } = validarConfig({ valorHora, margem, empresa })
     setErros(novos)
-    if (Object.keys(novos).length) return
+    if (!valor) return
 
     setEstado({ salvando: true, ok: false, erro: '' })
     try {
-      await salvarConfig(user.uid, { valorHora: h, margemPadrao: m, empresa: empresa.trim() })
+      await salvarConfig(user.uid, valor)
       setEstado({ salvando: false, ok: true, erro: '' })
     } catch (err) {
       setEstado({ salvando: false, ok: false, erro: mensagemDados(err) })

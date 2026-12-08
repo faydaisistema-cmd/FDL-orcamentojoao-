@@ -238,25 +238,35 @@ button, input, select { font: inherit; color: inherit; }
 .linha-nav { border: 1px solid var(--linha); border-radius: 14px; }
 .icone-linha { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--grafite); color: #fff; }
 
-/* ---------- Login, avisos e tutorial ---------- */
+/* ---------- Login e avisos ---------- */
 .login {
   min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 16px;
   padding: 16px; max-width: 440px; margin: 0 auto;
 }
-.login > .b { width: 100%; }
 .login .lg { font-size: 36px; }
-.tut-emb { display: flex; flex-direction: column; gap: 8px; }
-.tut { gap: 12px; }
-.tut-t { font-family: var(--fonte-num); font-size: 28px; font-weight: 700; line-height: 1.1; }
-.tut-c { display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.45; }
-.tut-c p { margin: 0; }
-.tut-c ul, .tut-c ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
-.tut-c .dica { background: var(--concreto); border-radius: 10px; padding: 10px 12px; font-size: 15px; color: var(--suave); }
-.pontos { display: flex; justify-content: center; gap: 6px; }
-.pontos span { width: 8px; height: 8px; border-radius: 50%; background: var(--linha); }
-.pontos span.on { background: var(--grafite); }
-.linha-botoes { display: flex; gap: 8px; }
-.linha-botoes .b { flex: 1; }
+
+/* ---------- Guia de primeiros passos (tela Hoje) ---------- */
+.guia { gap: 14px; }
+.guia-progresso { display: flex; gap: 6px; }
+.guia-progresso i { flex: 1; height: 6px; border-radius: 99px; background: var(--linha); }
+.guia-progresso i.on { background: var(--grafite); }
+.guia-progresso i.feito { background: var(--polidor); }
+.guia-t { font-family: var(--fonte-num); font-size: 32px; font-weight: 700; line-height: 1.05; }
+.guia-t:focus { outline: none; }
+.guia-texto { color: var(--suave); font-size: 16px; }
+.guia-nome { font-size: 20px; font-weight: 600; }
+.guia-form { display: flex; flex-direction: column; gap: 14px; }
+.prod-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; }
+.prod-marca { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 44px; cursor: pointer; }
+.prod-marca input { width: 22px; height: 22px; flex: none; accent-color: var(--grafite); }
+.prod-linha .usos { width: 88px; flex: none; }
+.prod-erro { flex-basis: 100%; }
+.texto-btn {
+  align-self: center; min-height: 44px; padding: 0 12px;
+  background: none; border: 0; color: var(--suave); font-weight: 600; text-decoration: underline; cursor: pointer;
+}
+.passos-rodape { padding: 14px 16px 16px; border-top: 1px solid var(--linha); display: flex; }
+.passos-rodape .b { flex: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

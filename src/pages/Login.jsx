@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useAuth } from '../auth'
-import Tutorial, { tutorialJaVisto, marcarTutorialVisto } from '../components/Tutorial'
 import { mensagemLogin } from '../lib/erros'
 
 export default function Login() {
@@ -9,13 +8,6 @@ export default function Login() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
-  // Na primeira visita o tutorial aparece antes do login; depois dá para reabrir pelo botão
-  const [verTutorial, setVerTutorial] = useState(() => !tutorialJaVisto())
-
-  function terminarTutorial() {
-    marcarTutorialVisto()
-    setVerTutorial(false)
-  }
 
   async function entrar(e) {
     e.preventDefault()
@@ -28,8 +20,6 @@ export default function Login() {
     }
     setEnviando(false)
   }
-
-  if (verTutorial) return <Tutorial aoTerminar={terminarTutorial} />
 
   return (
     <div className="login">
@@ -44,9 +34,6 @@ export default function Login() {
         {erro && <p className="erro" role="alert">{erro}</p>}
         <button className="b" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
       </form>
-      <button type="button" className="b g2" onClick={() => setVerTutorial(true)}>
-        Como funciona o app
-      </button>
     </div>
   )
 }

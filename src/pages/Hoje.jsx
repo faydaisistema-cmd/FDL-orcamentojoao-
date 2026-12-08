@@ -1,9 +1,12 @@
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useConfig, useProdutos, useServicos } from '../dados'
 import { brl } from '../lib/calculo'
 import { paraCampo } from '../lib/catalogo'
+import { dispensarGuia, guiaDispensado, reabrirGuia } from '../lib/guia'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
+import Guia from '../components/Guia'
 
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
 
@@ -30,11 +33,29 @@ export default function Hoje() {
   const { itens: produtos, carregando: c2, erro: e2 } = useProdutos()
   const { itens: servicos, carregando: c3, erro: e3 } = useServicos()
   const erro = e1 || e2 || e3
+  const carregando = c1 || c2 || c3
 
+  const porId = useMemo(() => Object.fromEntries(produtos.map((p) => [p.id, p])), [produtos])
   const nProdutos = produtos.filter((p) => p.ativo !== false).length
   const nServicos = servicos.filter((s) => s.ativo !== false).length
   const temHora = typeof config?.valorHora === 'number' && config.valorHora > 0
   const tudoPronto = temHora && nProdutos > 0 && nServicos > 0
+
+  // O guia abre sozinho quando falta algo, a não ser que a pessoa tenha escolhido "Fazer depois".
+  // Decidimos uma vez, quando os dados chegam, para ele não sumir assim que o último passo salva.
+  const [emGuia, setEmGuia] = useState(null)
+  useEffect(() => {
+    if (emGuia === null && !carregando && !erro) setEmGuia(!tudoPronto && !guiaDispensado())
+  }, [emGuia, carregando, erro, tudoPronto])
+
+  const dispensar = () => {
+    dispensarGuia()
+    setEmGuia(false)
+  }
+  const retomar = () => {
+    reabrirGuia()
+    setEmGuia(true)
+  }
 
   return (
     <>
@@ -45,9 +66,13 @@ export default function Hoje() {
 
       <ErroDados erro={erro} />
 
-      {!erro && (c1 || c2 || c3) && <p className="m">Carregando…</p>}
+      {!erro && (carregando || emGuia === null) && <p className="m">Carregando…</p>}
 
-      {!erro && !(c1 || c2 || c3) && (
+      {!erro && !carregando && emGuia === true && (
+        <Guia config={config} produtos={produtos} porId={porId} aoDispensar={dispensar} aoConcluir={() => setEmGuia(false)} />
+      )}
+
+      {!erro && !carregando && emGuia === false && (
         <section className="k passos" aria-label="Preparação do app">
           <div className="passos-topo">
             <b>{tudoPronto ? 'Tudo pronto para orçar' : 'Deixe o app pronto para orçar'}</b>
@@ -70,7 +95,7 @@ export default function Hoje() {
             feito={nProdutos > 0}
             titulo="Cadastre os produtos que você usa"
             detalhe={nProdutos > 0
-              ? `${plural(nProdutos, 'produto cadastrado', 'produtos cadastrados')}`
+              ? plural(nProdutos, 'produto cadastrado', 'produtos cadastrados')
               : 'Shampoo, cera, microfibra: o preço da embalagem e quanto ela rende.'}
           />
           <Passo
@@ -78,9 +103,14 @@ export default function Hoje() {
             feito={nServicos > 0}
             titulo="Monte os seus serviços"
             detalhe={nServicos > 0
-              ? `${plural(nServicos, 'serviço pronto', 'serviços prontos')}`
+              ? plural(nServicos, 'serviço pronto', 'serviços prontos')
               : 'O tempo que cada serviço leva e os produtos que gasta.'}
           />
+          {!tudoPronto && (
+            <div className="passos-rodape">
+              <button type="button" className="b" onClick={retomar}>Continuar o passo a passo</button>
+            </div>
+          )}
         </section>
       )}
     </>

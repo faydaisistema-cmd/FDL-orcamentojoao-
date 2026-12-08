@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   lerNumero, paraCampo, pct, formatarTempo, custoPorUso,
-  validarProduto, validarServico, resumoServico, usosPorProduto,
+  validarConfig, validarProduto, validarServico, resumoServico, usosPorProduto,
 } from './catalogo'
 
 describe('lerNumero', () => {
@@ -171,5 +171,31 @@ describe('usosPorProduto', () => {
       {},
     ])
     expect(r).toEqual({ a: 2, b: 1 })
+  })
+})
+
+describe('validarConfig', () => {
+  it('aceita valores válidos e não inclui empresa se não foi informada', () => {
+    const r = validarConfig({ valorHora: '70', margem: '40' })
+    expect(r.erros).toEqual({})
+    expect(r.valor).toEqual({ valorHora: 70, margemPadrao: 40 })
+  })
+  it('inclui a empresa (sem espaços sobrando) quando informada', () => {
+    expect(validarConfig({ valorHora: '70,5', margem: '0', empresa: '  Estética do João ' }).valor)
+      .toEqual({ valorHora: 70.5, margemPadrao: 0, empresa: 'Estética do João' })
+  })
+  it('hora zero, vazia ou absurda é erro; margem zero é aceita', () => {
+    expect(validarConfig({ valorHora: '0', margem: '40' }).erros.valorHora).toBeTruthy()
+    expect(validarConfig({ valorHora: '', margem: '40' }).erros.valorHora).toBeTruthy()
+    expect(validarConfig({ valorHora: '20000', margem: '40' }).erros.valorHora).toMatch(/alto/)
+    expect(validarConfig({ valorHora: '70', margem: '0' }).valor.margemPadrao).toBe(0)
+  })
+  it('margem vazia, com letras ou acima de 1000 é erro', () => {
+    expect(validarConfig({ valorHora: '70', margem: '' }).erros.margem).toBeTruthy()
+    expect(validarConfig({ valorHora: '70', margem: 'alta' }).erros.margem).toBeTruthy()
+    expect(validarConfig({ valorHora: '70', margem: '1001' }).erros.margem).toMatch(/1000/)
+  })
+  it('empresa com mais de 80 letras é erro', () => {
+    expect(validarConfig({ valorHora: '70', margem: '40', empresa: 'a'.repeat(81) }).erros.empresa).toBeTruthy()
   })
 })
