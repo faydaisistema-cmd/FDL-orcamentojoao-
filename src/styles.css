@@ -298,6 +298,16 @@ a.item { color: inherit; text-decoration: none; }
 .g-dh { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .orc-quando { font-family: var(--fonte-num); font-size: 26px; font-weight: 700; }
 
+.mes-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.mes-nav b { font-size: 18px; }
+.g-painel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.g-painel .k, .num { min-width: 0; }
+.num { font-family: var(--fonte-num); font-size: 30px; font-weight: 700; line-height: 1.1; }
+.top { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.top li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 10px; border-top: 1px solid var(--linha); }
+.top li:first-child { border-top: 0; padding-top: 0; }
+.top .num { font-size: 22px; flex: none; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

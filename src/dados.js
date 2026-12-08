@@ -158,7 +158,17 @@ export async function criarOrcamento(uid, valor, { clienteId, empresa }) {
 }
 
 export function atualizarStatus(uid, id, status) {
-  return comPrazo(updateDoc(doc(db, 'users', uid, 'orcamentos', id), { status, atualizadoEm: serverTimestamp() }))
+  const extra = status === 'concluido' ? { concluidoEm: serverTimestamp() } : {}
+  return comPrazo(updateDoc(doc(db, 'users', uid, 'orcamentos', id), { status, ...extra, atualizadoEm: serverTimestamp() }))
+}
+
+// pago = true marca como pago; false volta para pendente.
+export function atualizarPagamento(uid, id, pago) {
+  return comPrazo(updateDoc(doc(db, 'users', uid, 'orcamentos', id), {
+    pagamentoStatus: pago ? 'pago' : 'pendente',
+    pagoEm: pago ? serverTimestamp() : null,
+    atualizadoEm: serverTimestamp(),
+  }))
 }
 
 // As regras só deixam apagar rascunho.

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { agendarOrcamento, atualizarStatus, excluirOrcamento, useConfig, useOrcamentos } from '../dados'
+import { agendarOrcamento, atualizarPagamento, atualizarStatus, excluirOrcamento, useConfig, useOrcamentos } from '../dados'
 import { brl, paraMs } from '../lib/calculo'
 import { mensagemDados } from '../lib/erros'
 import { ACAO_STATUS, STATUS, dataBR, numeroFmt, podeAgendar, proximosStatus, validadeAte } from '../lib/orcamento'
@@ -64,6 +64,11 @@ export default function OrcamentoDetalhe() {
     try { await agendarOrcamento(user.uid, o.id, quando); setData(null); setHora(null) } catch (err) { setMsg(mensagemDados(err)) }
     setOcupado(false)
   }
+  async function pagar(pago) {
+    setOcupado(true); setMsg('')
+    try { await atualizarPagamento(user.uid, o.id, pago) } catch (e) { setMsg(mensagemDados(e)) }
+    setOcupado(false)
+  }
   async function excluir() {
     setOcupado(true); setMsg('')
     try { await excluirOrcamento(user.uid, o.id); navegar('/orcar', { replace: true }) }
@@ -124,6 +129,16 @@ export default function OrcamentoDetalhe() {
           {erroData && <span className="erro" role="alert">{erroData}</span>}
           <button type="submit" className="b" disabled={ocupado}>{o.status === 'agendado' ? 'Remarcar' : 'Agendar'}</button>
         </form>
+      )}
+
+      {['aprovado', 'agendado', 'em_andamento', 'concluido'].includes(o.status) && (
+        <div className="k">
+          <span className="m">Pagamento</span>
+          <b>{o.pagamentoStatus === 'pago' ? 'Pago' : 'Pendente'}</b>
+          <button type="button" className="b g2" disabled={ocupado} onClick={() => pagar(o.pagamentoStatus !== 'pago')}>
+            {o.pagamentoStatus === 'pago' ? 'Voltar para pendente' : 'Marcar como pago'}
+          </button>
+        </div>
       )}
 
       <div className="orc-acoes">
