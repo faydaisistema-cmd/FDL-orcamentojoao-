@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gerarToken, tokenValido, primeiroNome, validarResposta, mediaNotas, resumoPesquisas, urlWhatsApp, mensagemPesquisa, linkPesquisa } from './pesquisa'
+import { gerarToken, tokenValido, primeiroNome, validarResposta, mediaNotas, resumoPesquisas, urlWhatsApp, mensagemPesquisa, linkPesquisa, origemDoLink, expirou, expiraEmMs, pesquisasVigentes, VALIDADE_DIAS } from './pesquisa'
 
 describe('token', () => {
   it('32 caracteres hexadecimais, diferentes a cada vez', () => {
@@ -66,5 +66,29 @@ describe('envio', () => {
     const link = linkPesquisa('abc', 'https://app.vercel.app')
     expect(link).toBe('https://app.vercel.app/pesquisa/abc')
     expect(mensagemPesquisa({ nome: 'Maria Souza', empresa: 'Estética do João', link })).toMatch(/Maria.*https:\/\/app\.vercel\.app\/pesquisa\/abc/)
+  })
+  it('o endereço das Configurações vence o do aparelho', () => {
+    expect(origemDoLink({ urlApp: 'https://oficial.app' }, 'https://preview.vercel.app')).toBe('https://oficial.app')
+    expect(origemDoLink({}, 'https://preview.vercel.app')).toBe('https://preview.vercel.app')
+    expect(origemDoLink(null, 'https://x.app')).toBe('https://x.app')
+  })
+})
+
+describe('validade do link', () => {
+  const agora = new Date(2026, 11, 8).getTime()
+  it('vence depois de 30 dias', () => {
+    expect(VALIDADE_DIAS).toBe(30)
+    expect(expiraEmMs(agora) - agora).toBe(30 * 86400000)
+  })
+  it('expirou: só se passou da data e ainda não foi respondida', () => {
+    expect(expirou({ expiraEm: agora - 1 }, agora)).toBe(true)
+    expect(expirou({ expiraEm: agora + 1 }, agora)).toBe(false)
+    expect(expirou({ expiraEm: agora - 1, respondidaEm: 5 }, agora)).toBe(false)
+    expect(expirou({}, agora)).toBe(false) // pesquisa antiga, sem validade
+  })
+  it('link substituído não conta como enviado, resposta antiga continua contando', () => {
+    const pesq = [{ id: 'velho', respondidaEm: null }, { id: 'atual', respondidaEm: null }, { id: 'respondida', respondidaEm: 5 }]
+    const orcs = [{ pesquisaToken: 'atual' }, { pesquisaToken: 'respondida' }]
+    expect(pesquisasVigentes(pesq, orcs).map((p) => p.id)).toEqual(['atual', 'respondida'])
   })
 })

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useOrcamentos, usePesquisas } from '../dados'
 import { brl } from '../lib/calculo'
-import { CRITERIOS, resumoPesquisas } from '../lib/pesquisa'
+import { CRITERIOS, pesquisasVigentes, resumoPesquisas } from '../lib/pesquisa'
 import { dataBR } from '../lib/orcamento'
 import { mesDe, mesIgual, resumoMes, rotuloMes, somarMes, topServicos } from '../lib/painel'
 import { Icone } from '../components/Icone'
@@ -12,7 +12,7 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
 export default function Painel() {
   const { itens, carregando, erro } = useOrcamentos()
   const pesq = usePesquisas()
-  const sat = useMemo(() => resumoPesquisas(pesq.itens), [pesq.itens])
+  const sat = useMemo(() => resumoPesquisas(pesquisasVigentes(pesq.itens, itens)), [pesq.itens, itens])
   const hoje = mesDe(Date.now())
   const [mes, setMes] = useState(hoje)
   const r = useMemo(() => resumoMes(itens, mes), [itens, mes])

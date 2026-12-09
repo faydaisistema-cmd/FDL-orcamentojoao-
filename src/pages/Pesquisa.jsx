@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { getPesquisa, responderPesquisa } from '../dados'
-import { CRITERIOS, foiRespondida, tokenValido, validarResposta } from '../lib/pesquisa'
+import { CRITERIOS, expirou, foiRespondida, tokenValido, validarResposta } from '../lib/pesquisa'
 import { Marca } from '../components/Icone'
 
 // Página pública: o cliente abre pelo link, sem login, e responde uma única vez.
@@ -34,7 +34,7 @@ export default function Pesquisa() {
     if (!tokenValido(token)) { setEstado('invalida'); return }
     let vivo = true
     getPesquisa(token)
-      .then((p) => { if (!vivo) return; setPesquisa(p); setEstado(!p ? 'invalida' : foiRespondida(p) ? 'respondida' : 'formulario') })
+      .then((p) => { if (!vivo) return; setPesquisa(p); setEstado(!p ? 'invalida' : foiRespondida(p) ? 'respondida' : expirou(p) ? 'expirada' : 'formulario') })
       .catch((e) => vivo && setEstado(e?.code === 'permission-denied' ? 'invalida' : 'falha'))
     return () => { vivo = false }
   }, [token])
@@ -50,8 +50,11 @@ export default function Pesquisa() {
       await responderPesquisa(token, valor)
       setEstado('enviada')
     } catch (err) {
-      if (err?.code === 'permission-denied') setEstado('respondida') // alguém respondeu antes (ou link inválido)
-      else setAviso('Não foi possível enviar. Confira sua internet e toque em Enviar de novo.')
+      if (err?.code === 'permission-denied') {
+        // As regras negaram: ou já foi respondida, ou o link venceu. Lê de novo para dizer qual.
+        const atual = await getPesquisa(token).catch(() => null)
+        setEstado(atual && expirou(atual) ? 'expirada' : 'respondida')
+      } else setAviso('Não foi possível enviar. Confira sua internet e toque em Enviar de novo.')
       setEnviando(false)
     }
   }
@@ -65,6 +68,9 @@ export default function Pesquisa() {
       {estado === 'falha' && <p className="erro" role="alert">Não foi possível abrir a pesquisa. Confira sua internet e tente de novo.</p>}
       {estado === 'invalida' && (
         <div className="vazio"><b>Link inválido</b><span className="m">Peça um novo link a quem enviou esta pesquisa.</span></div>
+      )}
+      {estado === 'expirada' && (
+        <div className="vazio"><b>Este link expirou</b><span className="m">Peça um novo link a quem enviou esta pesquisa.</span></div>
       )}
       {estado === 'respondida' && (
         <div className="vazio"><b>Esta pesquisa já foi respondida</b><span className="m">Obrigado! Cada link aceita uma única resposta.</span></div>

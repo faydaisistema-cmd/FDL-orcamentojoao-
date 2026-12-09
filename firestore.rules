@@ -93,8 +93,8 @@ service cloud.firestore {
     // ---------- Pesquisa de satisfação (o cliente responde sem login) ----------
     // O código do link (32 letras/números aleatórios) é o id do documento.
     //  - get: qualquer pessoa com o link lê aquela pesquisa; listar é negado.
-    //  - update: sem login, UMA única vez: só se ainda não foi respondida e só
-    //    mexendo em respondidaEm, notas e comentario.
+    //  - update: sem login, UMA única vez: só se ainda não foi respondida, o link
+    //    não venceu (expiraEm) e só mexendo em respondidaEm, notas e comentario.
     //  - create: só o João; delete: ninguém.
     match /pesquisas/{token} {
       allow get: if true;
@@ -108,11 +108,14 @@ service cloud.firestore {
         && textoValido(dados().clienteNome, 120)
         && dados().servicos is list
         && dados().servicos.size() <= 50
+        && dados().expiraEm is timestamp
         && dados().get('respondidaEm', null) == null
         && dados().get('notas', null) == null
         && dados().get('comentario', null) == null;
 
       allow update: if resource.data.get('respondidaEm', null) == null
+        // link vencido não aceita resposta (pesquisas antigas, sem validade, continuam valendo)
+        && (resource.data.get('expiraEm', null) == null || request.time < resource.data.expiraEm)
         && dados().diff(resource.data).affectedKeys().hasOnly(['respondidaEm', 'notas', 'comentario'])
         && dados().respondidaEm == request.time
         && notasValidas(dados().notas)

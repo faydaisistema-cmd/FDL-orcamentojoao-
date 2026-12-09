@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   lerNumero, paraCampo, pct, formatarTempo, custoPorUso,
-  validarConfig, validarProduto, validarServico, resumoServico, usosPorProduto,
+  validarConfig, lerEnderecoApp, validarProduto, validarServico, resumoServico, usosPorProduto,
 } from './catalogo'
 
 describe('lerNumero', () => {
@@ -197,5 +197,21 @@ describe('validarConfig', () => {
   })
   it('empresa com mais de 80 letras é erro', () => {
     expect(validarConfig({ valorHora: '70', margem: '40', empresa: 'a'.repeat(81) }).erros.empresa).toBeTruthy()
+  })
+})
+
+describe('endereço do app', () => {
+  it('aceita com ou sem https e guarda só a origem', () => {
+    expect(lerEnderecoApp('meuapp.vercel.app').valor).toBe('https://meuapp.vercel.app')
+    expect(lerEnderecoApp(' https://meuapp.vercel.app/orcar?x=1 ').valor).toBe('https://meuapp.vercel.app')
+  })
+  it('vazio limpa; http, sem domínio ou lixo é erro', () => {
+    expect(lerEnderecoApp('  ').valor).toBe('')
+    for (const t of ['http://meuapp.vercel.app', 'localhost', 'abc def', 'javascript:alert(1)']) expect(lerEnderecoApp(t).erro).toBeTruthy()
+  })
+  it('validarConfig leva o endereço junto e só grava se informado', () => {
+    expect(validarConfig({ valorHora: '70', margem: '40' }).valor).not.toHaveProperty('urlApp')
+    expect(validarConfig({ valorHora: '70', margem: '40', urlApp: 'meuapp.vercel.app' }).valor.urlApp).toBe('https://meuapp.vercel.app')
+    expect(validarConfig({ valorHora: '70', margem: '40', urlApp: 'x y' }).erros.urlApp).toBeTruthy()
   })
 })

@@ -14,6 +14,7 @@ export default function Configuracoes() {
   const [valorHora, setValorHora] = useState('')
   const [margem, setMargem] = useState('')
   const [empresa, setEmpresa] = useState('')
+  const [urlApp, setUrlApp] = useState('')
   const [erros, setErros] = useState({})
   const [estado, setEstado] = useState({ salvando: false, ok: false, erro: '' })
   const [pronto, setPronto] = useState(false)
@@ -24,12 +25,13 @@ export default function Configuracoes() {
     setValorHora(paraCampo(config?.valorHora))
     setMargem(paraCampo(config?.margemPadrao))
     setEmpresa(config?.empresa ?? '')
+    setUrlApp(config?.urlApp ?? '')
     setPronto(true)
   }, [carregando, pronto, config])
 
   async function salvar(e) {
     e.preventDefault()
-    const { erros: novos, valor } = validarConfig({ valorHora, margem, empresa })
+    const { erros: novos, valor } = validarConfig({ valorHora, margem, empresa, urlApp })
     setErros(novos)
     if (!valor) return
 
@@ -83,6 +85,13 @@ export default function Configuracoes() {
             <input value={empresa} onChange={(e) => setEmpresa(e.target.value)}
               aria-invalid={!!erros.empresa} placeholder="Estética do João" disabled={carregando} />
             {erros.empresa && <span className="erro" role="alert">{erros.empresa}</span>}
+          </label>
+
+          <label className="f">Endereço do app (opcional)
+            <input inputMode="url" autoCapitalize="none" value={urlApp} onChange={(e) => setUrlApp(e.target.value)}
+              aria-invalid={!!erros.urlApp} aria-describedby="d-url" placeholder={window.location.origin} disabled={carregando} />
+            <span className="m" id="d-url">Usado no link da pesquisa de satisfação. Preencha com o endereço oficial para o cliente nunca receber um link de teste.</span>
+            {erros.urlApp && <span className="erro" role="alert">{erros.urlApp}</span>}
           </label>
 
           {estado.erro && <p className="erro" role="alert">{estado.erro}</p>}

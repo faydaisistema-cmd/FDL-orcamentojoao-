@@ -5,7 +5,7 @@ import { agendarOrcamento, atualizarPagamento, atualizarStatus, concluirServico,
 import { brl, paraMs } from '../lib/calculo'
 import { mensagemDados } from '../lib/erros'
 import { ACAO_STATUS, STATUS, dataBR, numeroFmt, podeAgendar, proximosStatus, validadeAte } from '../lib/orcamento'
-import { foiRespondida, linkPesquisa, mediaNotas, mensagemPesquisa, urlWhatsApp, CRITERIOS } from '../lib/pesquisa'
+import { expirou, foiRespondida, linkPesquisa, origemDoLink, mediaNotas, mensagemPesquisa, urlWhatsApp, CRITERIOS } from '../lib/pesquisa'
 import { horaBR, lerDataHora, paraCampos, rotuloDia } from '../lib/agenda'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
@@ -97,7 +97,7 @@ export default function OrcamentoDetalhe() {
   const t = o.totais ?? {}
   const pdfPronto = o.numero != null
   const pesquisa = o.pesquisaToken ? pesquisas.itens.find((p) => p.id === o.pesquisaToken) : null
-  const link = o.pesquisaToken ? linkPesquisa(o.pesquisaToken, window.location.origin) : ''
+  const link = o.pesquisaToken ? linkPesquisa(o.pesquisaToken, origemDoLink(config, window.location.origin)) : ''
   const marcado = paraMs(o.agendadoPara)
   const campos = marcado ? paraCampos(marcado) : { data: '', hora: '08:00' }
   return (
@@ -170,9 +170,18 @@ export default function OrcamentoDetalhe() {
           {o.pesquisaToken && pesquisa && !foiRespondida(pesquisa) && pesquisa.sincronizada === false && (
             <span className="m">Salvando o link no servidor. Ele fica disponível para enviar assim que a internet permitir.</span>
           )}
-          {o.pesquisaToken && pesquisa && !foiRespondida(pesquisa) && pesquisa.sincronizada !== false && (
+          {o.pesquisaToken && pesquisa && expirou(pesquisa) && (
             <>
-              <span className="m">Aguardando a resposta do cliente. O link aceita uma única resposta.</span>
+              <span className="m">O link venceu sem resposta. Gere um novo para enviar de novo.</span>
+              <button type="button" className="b g2" onClick={gerarPesquisa} disabled={ocupado}>Gerar novo link</button>
+            </>
+          )}
+          {o.pesquisaToken && pesquisa && !foiRespondida(pesquisa) && !expirou(pesquisa) && pesquisa.sincronizada !== false && (
+            <>
+              <span className="m">
+                Aguardando a resposta do cliente. O link aceita uma única resposta
+                {paraMs(pesquisa.expiraEm) ? ` e vale até ${dataBR(paraMs(pesquisa.expiraEm))}` : ''}.
+              </span>
               <a className="b" target="_blank" rel="noreferrer"
                 href={urlWhatsApp(o.cliente?.telefone, mensagemPesquisa({ nome: o.cliente?.nome, empresa: o.empresa || config?.empresa, link }))}>
                 Enviar pelo WhatsApp

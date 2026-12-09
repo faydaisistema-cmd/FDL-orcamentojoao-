@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Timestamp, collection, deleteDoc, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
-import { gerarToken, primeiroNome } from './lib/pesquisa'
+import { expiraEmMs, gerarToken, primeiroNome } from './lib/pesquisa'
 
 const porNome = (a, b) => String(a.nome ?? '').localeCompare(String(b.nome ?? ''), 'pt-BR')
 
@@ -32,7 +32,11 @@ function useColecao(nome, ordem = porNome) {
 }
 
 // Mais novos primeiro. Um orçamento recém-criado pode ainda não ter data/número do servidor.
-const maisNovoPrimeiro = (a, b) => (b.numero ?? Infinity) - (a.numero ?? Infinity)
+const maisNovoPrimeiro = (a, b) => {
+  const na = a.numero ?? Infinity
+  const nb = b.numero ?? Infinity
+  return na === nb ? 0 : nb - na // dois sem número ainda (Infinity - Infinity daria NaN)
+}
 
 export const useProdutos = () => useColecao('produtos')
 export const useServicos = () => useColecao('servicos')
@@ -235,6 +239,7 @@ function gravarPesquisa(lote, uid, orc, empresa, camposOrcamento = {}) {
     servicos: (orc.itens ?? []).slice(0, 50).map((i) => String(i.nome).slice(0, 120)),
     empresa: String(empresa || orc.empresa || '').slice(0, 120),
     criadoEm: serverTimestamp(),
+    expiraEm: Timestamp.fromMillis(expiraEmMs()),
     respondidaEm: null,
     notas: null,
     comentario: null,

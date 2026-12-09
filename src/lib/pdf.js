@@ -33,8 +33,15 @@ export function gerarPdf(orc, { empresa } = {}) {
   // ----- Cabeçalho -----
   doc.setFillColor(...GRAFITE).rect(0, 0, 210, 36, 'F')
   doc.setFillColor(...POLIDOR).rect(0, 36, 210, 2, 'F')
-  doc.setTextColor(255, 255, 255).setFont('helvetica', 'bold').setFontSize(21)
-  doc.text(doc.splitTextToSize(nomeEmpresa, 100)[0], L, 21)
+  doc.setTextColor(255, 255, 255).setFont('helvetica', 'bold')
+  // Nome da empresa: encolhe a letra até caber em 100 mm; só corta (com ...) se ainda assim não couber
+  let tamanhoNome = 21
+  doc.setFontSize(tamanhoNome)
+  while (doc.getTextWidth(nomeEmpresa) > 100 && tamanhoNome > 13) doc.setFontSize((tamanhoNome -= 1))
+  let nomeNoPdf = nomeEmpresa
+  while (doc.getTextWidth(nomeNoPdf) > 100 && nomeNoPdf.length > 1) nomeNoPdf = nomeNoPdf.slice(0, -1)
+  if (nomeNoPdf !== nomeEmpresa) nomeNoPdf = `${nomeNoPdf.trimEnd()}...`
+  doc.text(nomeNoPdf, L, 21)
   doc.setFontSize(14).text(`Orçamento nº ${numero}`, R, 17, { align: 'right' })
   doc.setFont('helvetica', 'normal').setFontSize(9.5).setTextColor(190, 202, 211)
   doc.text(`Emitido em ${dataBR(criadoMs)}`, R, 24, { align: 'right' })

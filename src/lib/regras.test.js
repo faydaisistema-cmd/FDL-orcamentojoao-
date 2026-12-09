@@ -42,4 +42,16 @@ describe('regras x app', () => {
     }
     for (const travado of ['itens', 'totais', 'cliente', 'numero', 'criadoEm']) expect(lista).not.toContain(`'${travado}'`)
   })
+
+  it('pesquisa pública: uma resposta, só nos campos da resposta, e o link vence', () => {
+    const bloco = /match \/pesquisas\/\{token\} \{([\s\S]*?)\n    \}\n/.exec(regras)[1]
+    const update = /allow update:([\s\S]*?);/.exec(bloco)[1]
+    expect(update).toContain("resource.data.get('respondidaEm', null) == null")
+    expect(update).toContain("hasOnly(['respondidaEm', 'notas', 'comentario'])")
+    expect(update).toContain('dados().respondidaEm == request.time')
+    expect(update).toContain('request.time < resource.data.expiraEm')
+    expect(update).not.toMatch(/logado|usuarioAutorizado/) // sem login
+    expect(bloco).toContain('allow delete: if false')
+    expect(/allow create:([\s\S]*?);/.exec(bloco)[1]).toContain('dados().expiraEm is timestamp')
+  })
 })

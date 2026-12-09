@@ -5,7 +5,7 @@ import { brl, paraMs } from '../lib/calculo'
 import { resumoCliente } from '../lib/clientes'
 import { STATUS, dataBR, numeroFmt } from '../lib/orcamento'
 import { CRITERIOS, mediaNotas } from '../lib/pesquisa'
-import { urlWhatsApp } from '../lib/pesquisa'
+import { pesquisasVigentes, urlWhatsApp } from '../lib/pesquisa'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
 
@@ -15,7 +15,7 @@ export default function ClientePerfil() {
   const orcs = useOrcamentos()
   const pesq = usePesquisas()
   const cliente = clientes.itens.find((c) => c.id === id)
-  const r = useMemo(() => resumoCliente(id, orcs.itens, pesq.itens), [id, orcs.itens, pesq.itens])
+  const r = useMemo(() => resumoCliente(id, orcs.itens, pesquisasVigentes(pesq.itens, orcs.itens)), [id, orcs.itens, pesq.itens])
   const respostas = pesq.itens.filter((p) => p.clienteId === id && p.respondidaEm != null)
     .sort((a, b) => (paraMs(b.respondidaEm) ?? 0) - (paraMs(a.respondidaEm) ?? 0))
   const erro = clientes.erro || orcs.erro // a satisfação falhar não derruba o perfil

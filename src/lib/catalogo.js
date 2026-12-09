@@ -52,7 +52,21 @@ export function formatarTempo(min) {
 
 // Valida valor da hora e margem padrão (usado em Configurações e no guia de primeiros passos).
 // `empresa` é opcional: só entra no resultado quando for informada.
-export function validarConfig({ valorHora, margem, empresa }) {
+// Endereço do app para montar o link da pesquisa. Aceita "app.vercel.app" ou "https://app.vercel.app/".
+// Guarda só a origem (https://dominio). Vazio apaga e volta a usar o endereço aberto no aparelho.
+export function lerEnderecoApp(texto) {
+  const t = String(texto ?? '').trim()
+  if (!t) return { valor: '' }
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`)
+    if (u.protocol !== 'https:' || !u.hostname.includes('.')) return { erro: 'Use o endereço completo do app, por exemplo https://meuapp.vercel.app.' }
+    return { valor: u.origin }
+  } catch {
+    return { erro: 'Use o endereço completo do app, por exemplo https://meuapp.vercel.app.' }
+  }
+}
+
+export function validarConfig({ valorHora, margem, empresa, urlApp }) {
   const erros = {}
   const h = lerNumero(valorHora)
   if (h === null || h <= 0) erros.valorHora = 'Informe quanto vale uma hora do seu trabalho, por exemplo 70.'
@@ -65,9 +79,13 @@ export function validarConfig({ valorHora, margem, empresa }) {
   const e = empresa === undefined ? undefined : String(empresa).trim()
   if (e !== undefined && e.length > 80) erros.empresa = 'Use no máximo 80 letras.'
 
+  const end = urlApp === undefined ? undefined : lerEnderecoApp(urlApp)
+  if (end?.erro) erros.urlApp = end.erro
+
   if (Object.keys(erros).length) return { erros, valor: null }
   const valor = { valorHora: h, margemPadrao: m }
   if (e !== undefined) valor.empresa = e
+  if (end !== undefined) valor.urlApp = end.valor
   return { erros, valor }
 }
 

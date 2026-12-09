@@ -6,6 +6,7 @@ export const CRITERIOS = [
   { id: 'pontualidade', rotulo: 'Pontualidade' },
   { id: 'atendimento', rotulo: 'Atendimento' },
 ]
+export const VALIDADE_DIAS = 30 // o link deixa de aceitar resposta depois disso
 export const NOTA_MIN = 1
 export const NOTA_MAX = 5
 
@@ -44,6 +45,20 @@ export const mediaNotas = (notas) => {
 
 export const foiRespondida = (p) => p?.respondidaEm != null
 
+export const expiraEmMs = (agora = Date.now()) => agora + VALIDADE_DIAS * 86400000
+
+// Link vencido e sem resposta. Pesquisas antigas, sem data de validade, nunca vencem.
+export const expirou = (p, agora = Date.now()) => {
+  const ms = paraMs(p?.expiraEm)
+  return !foiRespondida(p) && ms != null && agora >= ms
+}
+
+// Depois de gerar um link novo, o antigo fica para trás. Só contam as respondidas e o link atual de cada orçamento.
+export function pesquisasVigentes(pesquisas, orcamentos) {
+  const atuais = new Set(orcamentos.map((o) => o.pesquisaToken).filter(Boolean))
+  return pesquisas.filter((p) => foiRespondida(p) || atuais.has(p.id))
+}
+
 // Números gerais: quantas foram enviadas e respondidas, média, média por critério e últimos comentários.
 export function resumoPesquisas(pesquisas, limiteComentarios = 5) {
   const respondidas = pesquisas.filter(foiRespondida)
@@ -69,6 +84,9 @@ export function resumoPesquisas(pesquisas, limiteComentarios = 5) {
 // ---------- Envio ----------
 
 export const linkPesquisa = (token, origem) => `${origem}/pesquisa/${token}`
+
+// Endereço salvo nas Configurações vence o que está aberto no aparelho (que pode ser um endereço de teste).
+export const origemDoLink = (config, atual) => (typeof config?.urlApp === 'string' && config.urlApp ? config.urlApp : atual)
 
 export const mensagemPesquisa = ({ nome, empresa, link }) =>
   `Olá, ${primeiroNome(nome)}! Aqui é da ${empresa || 'Estética do João'}. Obrigado pela confiança! ` +
