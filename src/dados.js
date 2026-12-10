@@ -1,10 +1,11 @@
 // Camada de dados: tudo que o app lê e grava no Firestore passa por aqui.
 // Caminhos e campos seguem o firestore.rules (tudo dentro de /users/{uid}/...).
 import { useEffect, useState } from 'react'
-import { Timestamp, collection, deleteDoc, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { Timestamp, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import { useAuth } from './auth'
 import { expiraEmMs, gerarToken, primeiroNome } from './lib/pesquisa'
+import { idHorario } from './lib/agendamento'
 
 const porNome = (a, b) => String(a.nome ?? '').localeCompare(String(b.nome ?? ''), 'pt-BR')
 
@@ -277,4 +278,102 @@ export function responderPesquisa(token, { notas, comentario }) {
     setTimeout(() => rejeitar(Object.assign(new Error('sem conexão'), { code: 'unavailable' })), 15000)
   )
   return Promise.race([envio, prazo])
+}
+
+// ---------- Agendamento pelo cliente ----------
+// Coleções de topo (fora de /users) porque o cliente usa sem login. Ver firestore.rules.
+//   paginas/{nome-do-link}  nome do negócio e dono
+//   horarios/{uid_AAAAMMDDHHMM}  horários que o João oferece
+//   pedidos/{mesmo id}  dados do cliente (só o João lê)
+
+const ms = (t) => (typeof t?.toMillis === 'function' ? t.toMillis() : t ?? null)
+const comMs = (d) => ({ id: d.id, ...d.data(), inicio: ms(d.data().inicio), fim: ms(d.data().fim), criadoEm: ms(d.data().criadoEm), inicioTs: d.data().inicio })
+
+function useDoDono(colecao) {
+  const { user } = useAuth()
+  const uid = user?.uid
+  const [estado, setEstado] = useState({ itens: [], carregando: true, erro: null })
+  useEffect(() => {
+    if (!uid) return undefined
+    setEstado({ itens: [], carregando: true, erro: null })
+    return onSnapshot(
+      query(collection(db, colecao), where('donoUid', '==', uid)),
+      { includeMetadataChanges: true },
+      (snap) => setEstado({ itens: snap.docs.map(comMs).sort((a, b) => a.inicio - b.inicio), carregando: false, erro: null }),
+      (erro) => setEstado({ itens: [], carregando: false, erro })
+    )
+  }, [uid, colecao])
+  return estado
+}
+
+export const useHorarios = () => useDoDono('horarios')
+export const usePedidos = () => useDoDono('pedidos')
+
+// Salva o nome do negócio, o WhatsApp e o nome do link. O nome do link é único no app inteiro.
+export async function salvarPagina(uid, { slug, slugAnterior, nome, whatsapp, ativa }) {
+  const ref = doc(db, 'paginas', slug)
+  if (slug !== slugAnterior) {
+    const atual = await getDoc(ref)
+    if (atual.exists() && atual.data().donoUid !== uid) throw Object.assign(new Error('em uso'), { code: 'slug-em-uso' })
+  }
+  const lote = writeBatch(db)
+  lote.set(ref, { donoUid: uid, nome, whatsapp, ativa, atualizadoEm: serverTimestamp() })
+  if (slugAnterior && slugAnterior !== slug) lote.delete(doc(db, 'paginas', slugAnterior))
+  lote.set(doc(db, 'users', uid, 'config', 'geral'), { paginaSlug: slug, paginaAtiva: ativa, whatsapp, empresa: nome, atualizadoEm: serverTimestamp() }, { merge: true })
+  return comPrazo(lote.commit())
+}
+
+// novos = [{ inicio, fim }] em milissegundos
+export function criarHorarios(uid, novos) {
+  const lote = writeBatch(db)
+  for (const h of novos) {
+    lote.set(doc(db, 'horarios', `${uid}_${idHorario(h.inicio)}`), {
+      donoUid: uid, inicio: Timestamp.fromMillis(h.inicio), fim: Timestamp.fromMillis(h.fim), reservado: false, criadoEm: serverTimestamp(),
+    })
+  }
+  return comPrazo(lote.commit())
+}
+
+export const apagarHorario = (id) => comPrazo(deleteDoc(doc(db, 'horarios', id)))
+
+// O João libera um horário reservado: apaga o pedido e volta o horário para livre, juntos.
+export function liberarHorario(id) {
+  const lote = writeBatch(db)
+  lote.delete(doc(db, 'pedidos', id))
+  lote.update(doc(db, 'horarios', id), { reservado: false })
+  return comPrazo(lote.commit())
+}
+
+export const confirmarPedido = (id) => comPrazo(updateDoc(doc(db, 'pedidos', id), { status: 'confirmado' }))
+
+// ----- Parte pública (sem login) -----
+
+export async function getPagina(slug) {
+  const snap = await getDoc(doc(db, 'paginas', slug))
+  return snap.exists() ? { slug: snap.id, ...snap.data() } : null
+}
+
+export async function listarHorariosLivres(donoUid) {
+  const snap = await getDocs(query(collection(db, 'horarios'), where('donoUid', '==', donoUid), where('reservado', '==', false)))
+  return snap.docs.map(comMs)
+}
+
+// Cria o pedido e reserva o horário no mesmo lote. Se outra pessoa reservou antes, as regras negam tudo.
+export function reservarHorario(horario, dadosCliente) {
+  const lote = writeBatch(db)
+  lote.set(doc(db, 'pedidos', horario.id), {
+    donoUid: horario.donoUid,
+    inicio: horario.inicioTs,
+    nome: dadosCliente.nome,
+    telefone: dadosCliente.telefone,
+    servico: dadosCliente.servico,
+    obs: dadosCliente.obs,
+    status: 'pendente',
+    criadoEm: serverTimestamp(),
+  })
+  lote.update(doc(db, 'horarios', horario.id), { reservado: true })
+  const prazo = new Promise((_, rejeitar) =>
+    setTimeout(() => rejeitar(Object.assign(new Error('sem conexão'), { code: 'unavailable' })), 15000)
+  )
+  return Promise.race([lote.commit(), prazo])
 }

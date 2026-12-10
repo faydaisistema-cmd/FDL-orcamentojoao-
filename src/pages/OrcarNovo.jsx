@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { criarOrcamento, novosIds, useClientes, useConfig, useProdutos, useServicos } from '../dados'
 import { brl } from '../lib/calculo'
@@ -12,6 +12,7 @@ import ServicoSeletor from '../components/ServicoSeletor'
 export default function OrcarNovo() {
   const { user } = useAuth()
   const navegar = useNavigate()
+  const { state: vindoDoPedido } = useLocation() // nome e telefone vindos de um pedido de agendamento
   const { config, erro: erroConfig } = useConfig()
   const produtos = useProdutos()
   const servicos = useServicos()
@@ -19,8 +20,8 @@ export default function OrcarNovo() {
   const erro = erroConfig || produtos.erro || servicos.erro || clientes.erro
 
   const [clienteId, setClienteId] = useState('') // '' = novo cliente
-  const [nome, setNome] = useState('')
-  const [telefone, setTelefone] = useState('')
+  const [nome, setNome] = useState(vindoDoPedido?.nome ?? '')
+  const [telefone, setTelefone] = useState(vindoDoPedido?.telefone ?? '')
   const [linhas, setLinhas] = useState([]) // [{ servicoId, quantidade }]
   const [desconto, setDesconto] = useState('')
   const [validade, setValidade] = useState('7')

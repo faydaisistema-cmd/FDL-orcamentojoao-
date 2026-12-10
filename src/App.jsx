@@ -14,12 +14,14 @@ import Configuracoes from './pages/Configuracoes'
 import Clientes from './pages/Clientes'
 import ClientePerfil from './pages/ClientePerfil'
 import Pesquisa from './pages/Pesquisa'
+import Agendar from './pages/Agendar'
 
-// A pesquisa de satisfação é a única página aberta sem login (o cliente responde pelo link).
+// As páginas abertas sem login: pesquisa de satisfação e agendamento (o cliente usa pelo link).
 export default function App() {
   return (
     <Routes>
       <Route path="/pesquisa/:token" element={<Pesquisa />} />
+      <Route path="/agendar/:slug" element={<Agendar />} />
       <Route path="*" element={<AreaDoJoao />} />
     </Routes>
   )

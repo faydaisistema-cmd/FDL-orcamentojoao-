@@ -125,6 +125,101 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- Agendamento pelo cliente (sem login) ----------
+    // paginas/{nome-do-link}: nome do negócio e quem é o dono. Qualquer pessoa lê
+    //   uma página pelo nome do link; listar todas é negado.
+    // horarios/{uid_AAAAMMDDHHMM}: horários que o João oferece. Qualquer pessoa pode
+    //   listar só os que estão livres (reservado == false).
+    // pedidos/{mesmo id do horário}: dados do cliente. Só o João lê.
+    //   O cliente cria o pedido e marca o horário como reservado NO MESMO LOTE;
+    //   o id do pedido é o id do horário, então um horário nunca tem dois pedidos.
+    function paginaValida() {
+      return dados().keys().hasOnly(['donoUid', 'nome', 'whatsapp', 'ativa', 'atualizadoEm'])
+        && textoValido(dados().nome, 80)
+        && dados().whatsapp is string && dados().whatsapp.size() <= 13
+        && dados().ativa is bool;
+    }
+
+    match /paginas/{slug} {
+      allow get: if true;
+
+      allow create: if usuarioAutorizado()
+        && slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && slug.size() >= 3 && slug.size() <= 40
+        && dados().donoUid == request.auth.uid
+        && paginaValida();
+
+      allow update: if usuarioAutorizado()
+        && resource.data.donoUid == request.auth.uid
+        && dados().donoUid == request.auth.uid
+        && paginaValida();
+
+      allow delete: if usuarioAutorizado()
+        && resource.data.donoUid == request.auth.uid;
+    }
+
+    match /horarios/{id} {
+      // quem não é o João só enxerga horário livre
+      allow get, list: if resource.data.reservado == false
+        || (usuarioAutorizado() && resource.data.donoUid == request.auth.uid);
+
+      allow create: if usuarioAutorizado()
+        && id.matches('^' + request.auth.uid + '_[0-9]{12}$')
+        && dados().keys().hasOnly(['donoUid', 'inicio', 'fim', 'reservado', 'criadoEm'])
+        && dados().donoUid == request.auth.uid
+        && dados().inicio is timestamp && dados().fim is timestamp
+        && dados().fim > dados().inicio
+        && dados().reservado == false
+        && dados().criadoEm == request.time;
+
+      allow update: if
+        // o cliente reserva: livre -> reservado, junto com a criação do pedido
+        (resource.data.reservado == false
+          && dados().reservado == true
+          && resource.data.inicio > request.time
+          && dados().diff(resource.data).affectedKeys().hasOnly(['reservado'])
+          && existsAfter(/databases/$(database)/documents/pedidos/$(id)))
+        // o João libera: reservado -> livre, junto com a exclusão do pedido
+        || (usuarioAutorizado()
+          && resource.data.donoUid == request.auth.uid
+          && resource.data.reservado == true
+          && dados().reservado == false
+          && dados().diff(resource.data).affectedKeys().hasOnly(['reservado'])
+          && !existsAfter(/databases/$(database)/documents/pedidos/$(id)));
+
+      allow delete: if usuarioAutorizado()
+        && resource.data.donoUid == request.auth.uid
+        && resource.data.reservado == false;
+    }
+
+    match /pedidos/{id} {
+      allow get, list: if usuarioAutorizado()
+        && resource.data.donoUid == request.auth.uid;
+
+      allow create: if exists(/databases/$(database)/documents/horarios/$(id))
+        && get(/databases/$(database)/documents/horarios/$(id)).data.reservado == false
+        && get(/databases/$(database)/documents/horarios/$(id)).data.inicio > request.time
+        && getAfter(/databases/$(database)/documents/horarios/$(id)).data.reservado == true
+        && dados().keys().hasOnly(['donoUid', 'inicio', 'nome', 'telefone', 'servico', 'obs', 'status', 'criadoEm'])
+        && dados().donoUid == get(/databases/$(database)/documents/horarios/$(id)).data.donoUid
+        && dados().inicio == get(/databases/$(database)/documents/horarios/$(id)).data.inicio
+        && dados().status == 'pendente'
+        && dados().criadoEm == request.time
+        && textoValido(dados().nome, 120)
+        && textoValido(dados().telefone, 30)
+        && textoValido(dados().servico, 120)
+        && dados().obs is string && dados().obs.size() <= 300;
+
+      allow update: if usuarioAutorizado()
+        && resource.data.donoUid == request.auth.uid
+        && resource.data.status == 'pendente'
+        && dados().status == 'confirmado'
+        && dados().diff(resource.data).affectedKeys().hasOnly(['status']);
+
+      allow delete: if usuarioAutorizado()
+        && resource.data.donoUid == request.auth.uid;
+    }
+
     // ---------- Dados do usuário ----------
     match /users/{uid} {
 

@@ -54,4 +54,26 @@ describe('regras x app', () => {
     expect(bloco).toContain('allow delete: if false')
     expect(/allow create:([\s\S]*?);/.exec(bloco)[1]).toContain('dados().expiraEm is timestamp')
   })
+
+  it('agendamento público: reserva só em lote com o pedido, sem ler dados de clientes', () => {
+    const horarios = /match \/horarios\/\{id\} \{([\s\S]*?)\n    \}\n/.exec(regras)[1]
+    const pedidos = /match \/pedidos\/\{id\} \{([\s\S]*?)\n    \}\n/.exec(regras)[1]
+    // o público só enxerga horário livre
+    expect(/allow get, list:([\s\S]*?);/.exec(horarios)[1]).toContain('resource.data.reservado == false')
+    // reservar exige o pedido no mesmo lote e só mexe no campo reservado
+    expect(horarios).toContain('existsAfter(/databases/$(database)/documents/pedidos/$(id))')
+    expect(horarios).toContain("hasOnly(['reservado'])")
+    expect(horarios).toContain('resource.data.inicio > request.time')
+    // pedido: criado só para horário livre, reservando-o no mesmo lote, com o id do horário
+    const criar = /allow create:([\s\S]*?);/.exec(pedidos)[1]
+    expect(criar).toContain('get(/databases/$(database)/documents/horarios/$(id)).data.reservado == false')
+    expect(criar).toContain('getAfter(/databases/$(database)/documents/horarios/$(id)).data.reservado == true')
+    expect(criar).toContain("dados().status == 'pendente'")
+    // só o João lê os pedidos (têm nome e telefone)
+    expect(/allow get, list:([\s\S]*?);/.exec(pedidos)[1]).toContain('usuarioAutorizado()')
+    // páginas: leitura pública só por nome, sem listar
+    const paginas = /match \/paginas\/\{slug\} \{([\s\S]*?)\n    \}\n/.exec(regras)[1]
+    expect(paginas).toContain('allow get: if true')
+    expect(paginas).not.toMatch(/allow (list|read)/)
+  })
 })
