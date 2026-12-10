@@ -61,7 +61,7 @@ service cloud.firestore {
     // Depois de sair de rascunho, itens, totais, cliente e valores ficam travados:
     // só mudam a situação, o pagamento, a agenda, a conclusão e o vínculo da pesquisa.
     function camposLiberadosAposRascunho() {
-      return ['status', 'pagamentoStatus', 'pagoEm', 'agendadoPara', 'concluidoEm',
+      return ['status', 'pagamentoStatus', 'pagoEm', 'agendadoPara', 'iniciadoEm', 'concluidoEm',
               'pesquisaToken', 'atualizadoEm'];
     }
 

@@ -3,7 +3,8 @@ import { useOrcamentos, usePesquisas } from '../dados'
 import { brl } from '../lib/calculo'
 import { CRITERIOS, pesquisasVigentes, resumoPesquisas } from '../lib/pesquisa'
 import { dataBR } from '../lib/orcamento'
-import { mesDe, mesIgual, resumoMes, rotuloMes, somarMes, topServicos } from '../lib/painel'
+import { dataDoServico, mesDe, mesIgual, resumoMes, rotuloMes, somarMes, topServicos } from '../lib/painel'
+import { formatarDuracao, resumoDuracao } from '../lib/duracao'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
 
@@ -17,6 +18,7 @@ export default function Painel() {
   const [mes, setMes] = useState(hoje)
   const r = useMemo(() => resumoMes(itens, mes), [itens, mes])
   const top = useMemo(() => topServicos(itens, mes), [itens, mes])
+  const tempo = useMemo(() => resumoDuracao(itens.filter((o) => o.status === 'concluido' && (() => { const ms = dataDoServico(o); return ms != null && mesIgual(mesDe(ms), mes) })())), [itens, mes])
   const vazio = r.qtd === 0
 
   return (
@@ -73,6 +75,21 @@ export default function Painel() {
             <b className="num">{brl(r.aguardando.valor)}</b>
             <span className="m">{plural(r.aguardando.qtd, 'orçamento', 'orçamentos')}</span>
           </div>
+
+          <section className="k">
+            <h2 className="sec">Tempo dos serviços</h2>
+            {!tempo ? (
+              <span className="m">O tempo é medido entre "Iniciar" e "Concluir serviço". Ainda não há serviços medidos neste mês.</span>
+            ) : (
+              <>
+                <b className="num">{formatarDuracao(tempo.mediaMs)}</b>
+                <span className="m">
+                  em média, em {plural(tempo.qtd, 'serviço medido', 'serviços medidos')}.
+                  {tempo.prevMs != null && ` O previsto no catálogo era ${formatarDuracao(tempo.prevMs)}; o real, ${formatarDuracao(tempo.realComPrevMs)}.`}
+                </span>
+              </>
+            )}
+          </section>
 
           <section className="k">
             <h2 className="sec">Satisfação dos clientes</h2>

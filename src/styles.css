@@ -346,3 +346,5 @@ a.orc-cliente { color: inherit; text-decoration: underline; text-underline-offse
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.cron-relogio { font-size: 2.25rem; line-height: 1.1; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }

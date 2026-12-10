@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { agendarOrcamento, atualizarPagamento, atualizarStatus, concluirServico, criarPesquisa, usePesquisas, excluirOrcamento, useConfig, useOrcamentos } from '../dados'
@@ -7,8 +7,28 @@ import { mensagemDados } from '../lib/erros'
 import { ACAO_STATUS, STATUS, dataBR, numeroFmt, podeAgendar, proximosStatus, validadeAte } from '../lib/orcamento'
 import { expirou, foiRespondida, linkPesquisa, origemDoLink, mediaNotas, mensagemPesquisa, urlWhatsApp, CRITERIOS } from '../lib/pesquisa'
 import { horaBR, lerDataHora, paraCampos, rotuloDia } from '../lib/agenda'
+import { duracaoMs, formatarDuracao, previstoMin, relogio } from '../lib/duracao'
 import { Icone } from '../components/Icone'
 import ErroDados from '../components/ErroDados'
+
+// Cronômetro do serviço em andamento. Conta a partir do horário gravado em "Iniciar",
+// então continua certo mesmo se o app for fechado e aberto de novo.
+function Cronometro({ inicio, previsto }) {
+  const [aberturaLocal] = useState(() => Date.now()) // enquanto o horário do servidor não chega
+  const [agora, setAgora] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const base = inicio ?? aberturaLocal
+  return (
+    <section className="k cron" aria-label="Cronômetro do serviço">
+      <span className="m">Serviço em andamento</span>
+      <b className="cron-relogio num" role="timer">{relogio(agora - base)}</b>
+      {previsto != null && <span className="m">Previsto: {formatarDuracao(previsto * 60000)}</span>}
+    </section>
+  )
+}
 
 export default function OrcamentoDetalhe() {
   const { id } = useParams()
@@ -146,6 +166,16 @@ export default function OrcamentoDetalhe() {
           {erroData && <span className="erro" role="alert">{erroData}</span>}
           <button type="submit" className="b" disabled={ocupado}>{o.status === 'agendado' ? 'Remarcar' : 'Agendar'}</button>
         </form>
+      )}
+
+      {o.status === 'em_andamento' && <Cronometro inicio={paraMs(o.iniciadoEm)} previsto={previstoMin(o)} />}
+
+      {o.status === 'concluido' && duracaoMs(o) != null && (
+        <div className="k">
+          <span className="m">Tempo do serviço</span>
+          <b className="num">{formatarDuracao(duracaoMs(o))}</b>
+          {previstoMin(o) != null && <span className="m">Previsto: {formatarDuracao(previstoMin(o) * 60000)}</span>}
+        </div>
       )}
 
       {o.status === 'concluido' && (

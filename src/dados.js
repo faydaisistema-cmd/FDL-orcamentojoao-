@@ -175,7 +175,8 @@ export async function criarOrcamento(uid, valor, { ids, clienteId, empresa }) {
 }
 
 export function atualizarStatus(uid, id, status) {
-  const extra = status === 'concluido' ? { concluidoEm: serverTimestamp() } : {}
+  const extra = status === 'concluido' ? { concluidoEm: serverTimestamp() }
+    : status === 'em_andamento' ? { iniciadoEm: serverTimestamp() } : {}
   return comPrazo(updateDoc(doc(db, 'users', uid, 'orcamentos', id), { status, ...extra, atualizadoEm: serverTimestamp() }))
 }
 

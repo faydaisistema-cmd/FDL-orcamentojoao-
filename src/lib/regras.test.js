@@ -37,7 +37,7 @@ describe('regras x app', () => {
   })
   it('campos que o app grava depois do rascunho estão liberados', () => {
     const lista = /function camposLiberadosAposRascunho\(\) \{\s*return \[([^\]]+)\]/.exec(regras)[1]
-    for (const campo of ['status', 'pagamentoStatus', 'pagoEm', 'agendadoPara', 'concluidoEm', 'pesquisaToken', 'atualizadoEm']) {
+    for (const campo of ['status', 'pagamentoStatus', 'pagoEm', 'agendadoPara', 'iniciadoEm', 'concluidoEm', 'pesquisaToken', 'atualizadoEm']) {
       expect(lista).toContain(`'${campo}'`)
     }
     for (const travado of ['itens', 'totais', 'cliente', 'numero', 'criadoEm']) expect(lista).not.toContain(`'${travado}'`)
