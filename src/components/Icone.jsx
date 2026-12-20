@@ -26,13 +26,10 @@ export function Icone({ nome, tamanho = 24 }) {
   )
 }
 
-// Marca: quadrado preto com o brilho vermelho e prata passando na lataria
-export function Marca({ tamanho = 30 }) {
+// Marca: o logo da J.H.F (public/logo.jpg), em quadrado de cantos arredondados
+export function Marca({ tamanho = 36 }) {
   return (
-    <svg viewBox="0 0 32 32" width={tamanho} height={tamanho} aria-hidden="true" focusable="false">
-      <rect width="32" height="32" rx="8" fill="#0D0D0F" />
-      <path d="M8 24L20 8" stroke="#D4161C" strokeWidth="4" strokeLinecap="round" />
-      <path d="M14 25l9-12" stroke="#E7E8EA" strokeOpacity=".75" strokeWidth="2" strokeLinecap="round" />
-    </svg>
+    <img src="/logo.jpg" width={tamanho} height={tamanho} alt="" aria-hidden="true"
+      style={{ borderRadius: tamanho * 0.22, display: 'block', flex: 'none', boxShadow: '0 0 0 1px rgba(255,255,255,.18)' }} />
   )
 }

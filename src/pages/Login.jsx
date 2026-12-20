@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth'
 import { mensagemLogin } from '../lib/erros'
-import { Marca } from '../components/Icone'
 
 export default function Login() {
   const { login } = useAuth()
@@ -25,11 +24,9 @@ export default function Login() {
   return (
     <div className="login-pag">
      <div className="login">
-      <div className="login-marca">
-        <Marca tamanho={72} />
-        <div className="placa"><h1 className="lg lg-cromo">J.H.F</h1></div>
-        <div className="faixa">Estética automotiva</div>
-      </div>
+      <h1 className="login-capa">
+        <img src="/logo.jpg" alt="J.H.F Estética, centro especializado em estética automotiva" width="640" height="640" />
+      </h1>
       <form className="k" onSubmit={entrar}>
         <label className="f">E-mail
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
