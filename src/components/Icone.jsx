@@ -26,13 +26,13 @@ export function Icone({ nome, tamanho = 24 }) {
   )
 }
 
-// Marca: quadrado grafite com o brilho do polidor passando na lataria
+// Marca: quadrado preto com o brilho vermelho e prata passando na lataria
 export function Marca({ tamanho = 30 }) {
   return (
     <svg viewBox="0 0 32 32" width={tamanho} height={tamanho} aria-hidden="true" focusable="false">
-      <rect width="32" height="32" rx="8" fill="#14212B" />
-      <path d="M8 24L20 8" stroke="#F5B700" strokeWidth="4" strokeLinecap="round" />
-      <path d="M14 25l9-12" stroke="#fff" strokeOpacity=".55" strokeWidth="2" strokeLinecap="round" />
+      <rect width="32" height="32" rx="8" fill="#0D0D0F" />
+      <path d="M8 24L20 8" stroke="#D4161C" strokeWidth="4" strokeLinecap="round" />
+      <path d="M14 25l9-12" stroke="#E7E8EA" strokeOpacity=".75" strokeWidth="2" strokeLinecap="round" />
     </svg>
   )
 }

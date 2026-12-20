@@ -13,9 +13,9 @@ export default function Layout() {
   return (
     <div className="app">
       <header className="tb">
-        <Link to="/" className="marca" aria-label="Estética do João, tela inicial">
+        <Link to="/" className="marca" aria-label="J.H.F Estética, tela inicial">
           <Marca />
-          <span className="lg">Estética do João</span>
+          <span className="lg lg-cromo">J.H.F Estética</span>
         </Link>
       </header>
       <main className="c"><Outlet /></main>

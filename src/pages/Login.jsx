@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../auth'
 import { mensagemLogin } from '../lib/erros'
+import { Marca } from '../components/Icone'
 
 export default function Login() {
   const { login } = useAuth()
@@ -22,8 +23,13 @@ export default function Login() {
   }
 
   return (
-    <div className="login">
-      <h1 className="lg">Estética do João</h1>
+    <div className="login-pag">
+     <div className="login">
+      <div className="login-marca">
+        <Marca tamanho={72} />
+        <div className="placa"><h1 className="lg lg-cromo">J.H.F</h1></div>
+        <div className="faixa">Estética automotiva</div>
+      </div>
       <form className="k" onSubmit={entrar}>
         <label className="f">E-mail
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
@@ -34,6 +40,7 @@ export default function Login() {
         {erro && <p className="erro" role="alert">{erro}</p>}
         <button className="b" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
       </form>
+     </div>
     </div>
   )
 }

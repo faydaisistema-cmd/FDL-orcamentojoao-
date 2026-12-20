@@ -3,8 +3,8 @@ import { Component } from 'react'
 // Tela mostrada quando faltam variáveis VITE_FIREBASE_* no build
 export function ConfigFaltando({ faltando }) {
   return (
-    <div className="login">
-      <h1 className="lg">Estética do João</h1>
+    <div className="login-pag"><div className="login">
+      <div className="login-marca"><div className="placa"><h1 className="lg lg-cromo">J.H.F</h1></div></div>
       <div className="k">
         <b>Configuração do Firebase incompleta</b>
         <span className="m">Faltam estas variáveis de ambiente neste build:</span>
@@ -16,7 +16,7 @@ export function ConfigFaltando({ faltando }) {
           deploy (Deployments &gt; Redeploy). Elas só entram no app a cada build novo.
         </span>
       </div>
-    </div>
+    </div></div>
   )
 }
 
@@ -35,14 +35,14 @@ export class CapturaErros extends Component {
   render() {
     if (!this.state.erro) return this.props.children
     return (
-      <div className="login">
-        <h1 className="lg">Estética do João</h1>
+      <div className="login-pag"><div className="login">
+        <div className="login-marca"><div className="placa"><h1 className="lg lg-cromo">J.H.F</h1></div></div>
         <div className="k">
           <b>Algo deu errado</b>
           <span className="erro" role="alert">{String(this.state.erro?.message || this.state.erro)}</span>
           <button className="b" onClick={() => window.location.reload()}>Recarregar</button>
         </div>
-      </div>
+      </div></div>
     )
   }
 }
