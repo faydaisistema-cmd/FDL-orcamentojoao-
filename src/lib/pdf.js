@@ -7,11 +7,12 @@ import { textoPdf as limpo } from './textoPdf'
 // Usa a fonte padrão do PDF (Helvetica), que cobre acentos do português.
 // Este arquivo é carregado sob demanda (import()) para não pesar na abertura do app.
 
-const GRAFITE = [20, 33, 43]
-const POLIDOR = [245, 183, 0]
-const SUAVE = [86, 100, 110]
-const LINHA = [203, 211, 216]
-const CLARO = [238, 241, 243]
+const GRAFITE = [13, 13, 15] // preto da marca
+const VERMELHO = [212, 22, 28]
+const VIVO = [255, 65, 71] // vermelho legível sobre o preto
+const SUAVE = [85, 89, 95]
+const LINHA = [207, 210, 214]
+const CLARO = [238, 239, 241]
 
 const L = 16 // margem esquerda (mm)
 const R = 194 // borda direita do conteúdo
@@ -21,7 +22,24 @@ const LARGURA_NOME = 100
 
 const dinheiro = (v) => brl(v).replace(/ /g, ' ')
 
-export function gerarPdf(orc, { empresa } = {}) {
+// Busca o logo (public/logo.jpg) e devolve como data URL para o jsPDF. Se falhar, o PDF sai sem logo.
+export async function carregarLogo() {
+  try {
+    const resp = await fetch('/logo.jpg')
+    if (!resp.ok) return null
+    const blob = await resp.blob()
+    return await new Promise((ok, erro) => {
+      const leitor = new FileReader()
+      leitor.onload = () => ok(leitor.result)
+      leitor.onerror = erro
+      leitor.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
+}
+
+export function gerarPdf(orc, { empresa, logo } = {}) {
   const nomeEmpresa = limpo(empresa || orc.empresa) || 'Estética do João'
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const criadoMs = paraMs(orc.criadoEm) ?? Date.now()
@@ -32,18 +50,29 @@ export function gerarPdf(orc, { empresa } = {}) {
 
   // ----- Cabeçalho -----
   doc.setFillColor(...GRAFITE).rect(0, 0, 210, 36, 'F')
-  doc.setFillColor(...POLIDOR).rect(0, 36, 210, 2, 'F')
+  doc.setFillColor(...VERMELHO).rect(0, 36, 210, 2, 'F')
   doc.setTextColor(255, 255, 255).setFont('helvetica', 'bold')
-  // Nome da empresa: encolhe a letra até caber em 100 mm; só corta (com ...) se ainda assim não couber
+  // Logo à esquerda (quadrado de 30 mm); o nome da empresa começa depois dele
+  let xNome = L
+  let larguraNome = 100
+  if (logo) {
+    try {
+      doc.addImage(logo, 'JPEG', L, 3, 30, 30)
+      doc.setDrawColor(255, 255, 255).setLineWidth(0.3).rect(L, 3, 30, 30, 'S')
+      xNome = L + 35
+      larguraNome = 90
+    } catch { /* sem logo, segue só com o nome */ }
+  }
+  // Nome da empresa: encolhe a letra até caber; só corta (com ...) se ainda assim não couber
   let tamanhoNome = 21
   doc.setFontSize(tamanhoNome)
-  while (doc.getTextWidth(nomeEmpresa) > 100 && tamanhoNome > 13) doc.setFontSize((tamanhoNome -= 1))
+  while (doc.getTextWidth(nomeEmpresa) > larguraNome && tamanhoNome > 13) doc.setFontSize((tamanhoNome -= 1))
   let nomeNoPdf = nomeEmpresa
-  while (doc.getTextWidth(nomeNoPdf) > 100 && nomeNoPdf.length > 1) nomeNoPdf = nomeNoPdf.slice(0, -1)
+  while (doc.getTextWidth(nomeNoPdf) > larguraNome && nomeNoPdf.length > 1) nomeNoPdf = nomeNoPdf.slice(0, -1)
   if (nomeNoPdf !== nomeEmpresa) nomeNoPdf = `${nomeNoPdf.trimEnd()}...`
-  doc.text(nomeNoPdf, L, 21)
+  doc.text(nomeNoPdf, xNome, 21)
   doc.setFontSize(14).text(`Orçamento nº ${numero}`, R, 17, { align: 'right' })
-  doc.setFont('helvetica', 'normal').setFontSize(9.5).setTextColor(190, 202, 211)
+  doc.setFont('helvetica', 'normal').setFontSize(9.5).setTextColor(190, 194, 200)
   doc.text(`Emitido em ${dataBR(criadoMs)}`, R, 24, { align: 'right' })
 
   // ----- Cliente e validade -----
@@ -109,7 +138,7 @@ export function gerarPdf(orc, { empresa } = {}) {
   y += 1.5
   doc.setFillColor(...GRAFITE).roundedRect(xRotulo - 4, y - 1, R - xRotulo + 4, 13, 2, 2, 'F')
   doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(255, 255, 255).text('Total', xRotulo, y + 7.5)
-  doc.setFontSize(15).setTextColor(...POLIDOR).text(dinheiro(t.total ?? 0), COL.total, y + 8, { align: 'right' })
+  doc.setFontSize(15).setTextColor(...VIVO).text(dinheiro(t.total ?? 0), COL.total, y + 8, { align: 'right' })
   y += 22
 
   // ----- Observações -----

@@ -46,8 +46,8 @@ export default function OrcamentoDetalhe() {
   const [erroData, setErroData] = useState('')
 
   async function gerar() {
-    const { gerarPdf } = await import('../lib/pdf') // só carrega ao usar
-    return gerarPdf(o, { empresa: o.empresa || config?.empresa })
+    const { gerarPdf, carregarLogo } = await import('../lib/pdf') // só carrega ao usar
+    return gerarPdf(o, { empresa: o.empresa || config?.empresa, logo: await carregarLogo() })
   }
   async function baixar() {
     setOcupado(true); setMsg('')
